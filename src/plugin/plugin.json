@@ -1,11 +1,18 @@
 {
   "name": "agy-live",
-  "version": "2.1.0",
+  "version": "1.1.0",
   "description": "Codex điều phối AGY như một subagent. Codex giao nhiệm vụ, xác định phạm vi chỉnh sửa, theo dõi tiến độ, kiểm tra kết quả và giao việc tiếp trong cùng phiên.",
   "skills": "./skills/",
+  "author": {
+    "name": "Ho Huu Duc"
+  },
   "interface": {
     "displayName": "AGY Subagent",
     "shortDescription": "Giao việc cho AGY và để Codex kiểm tra kết quả",
+    "longDescription": "Integrates AGY subagent capabilities into Codex workflows.",
+    "developerName": "Ho Huu Duc",
+    "category": "Subagent",
+    "capabilities": ["subagent"],
     "defaultPrompt": [
       "Giao cho AGY rà soát các thay đổi hiện tại. Hãy kiểm chứng từng lỗi AGY báo.",
       "Tiếp tục phiên AGY vừa rồi và yêu cầu AGY kiểm tra lại phần còn thiếu.",
