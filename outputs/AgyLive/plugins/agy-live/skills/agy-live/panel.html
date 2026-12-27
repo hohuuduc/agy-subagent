@@ -1,0 +1,1565 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AGY Subagent Monitor</title>
+  <style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f9, #0d1117);
+  --surface: light-dark(#ffffff, #141922);
+  --surface-subtle: light-dark(#f1f4f8, #1a212d);
+  --surface-code: light-dark(#f4f6fa, #0f141c);
+  --border: light-dark(#e2e7ef, #263041);
+  --border-strong: light-dark(#cfd7e3, #35435a);
+  --text: light-dark(#17202e, #e6edf7);
+  --text-secondary: light-dark(#4a576b, #a3b2c7);
+  --text-muted: light-dark(#6c7a8f, #7c8ca3);
+  --accent: light-dark(#2563eb, #60a5fa);
+  --accent-soft: light-dark(rgba(37, 99, 235, 0.1), rgba(96, 165, 250, 0.14));
+  --ok: light-dark(#0f7a53, #4ade80);
+  --ok-soft: light-dark(rgba(15, 122, 83, 0.11), rgba(74, 222, 128, 0.14));
+  --warn: light-dark(#b45309, #fbbf24);
+  --warn-soft: light-dark(rgba(180, 83, 9, 0.11), rgba(251, 191, 36, 0.14));
+  --err: light-dark(#c53030, #f87171);
+  --err-soft: light-dark(rgba(197, 48, 48, 0.11), rgba(248, 113, 113, 0.14));
+  --shadow: light-dark(0 1px 3px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(0, 0, 0, 0.35));
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Sticky top navigation bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.meta-pill.mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ok);
+}
+
+.conn-pill.offline {
+  color: var(--warn);
+}
+
+/* Pure CSS geometric status dot */
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.dot.pulse {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+/* Main workspace container */
+.container {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.empty-state {
+  margin: 14vh auto;
+  max-width: 420px;
+  text-align: center;
+  padding: 28px 24px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 6px;
+}
+
+.empty-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Run card */
+.run-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.run-card.is-active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.run-card.is-error {
+  border-color: color-mix(in srgb, var(--err) 45%, var(--border));
+}
+
+.run-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.run-header-left,
+.run-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-badge.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-badge.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.status-badge.bad {
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+.status-badge.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.chip.mono {
+  font-family: var(--font-mono);
+}
+
+.chip.mode-edit {
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
+  color: var(--warn);
+}
+
+.run-time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Card inner blocks */
+.run-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.block-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.block-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+/* Input prompt block */
+.prompt-box {
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--surface-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* Execution timeline */
+.timeline {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.timeline summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  user-select: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface);
+}
+
+.timeline summary::-webkit-details-marker {
+  display: none;
+}
+
+.timeline summary:hover {
+  background: var(--surface-subtle);
+}
+
+.timeline-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.timeline-chevron {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.timeline[open] .timeline-chevron {
+  transform: rotate(45deg);
+}
+
+.timeline-summary-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-count {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.timeline-content {
+  border-top: 1px solid var(--border);
+  padding: 10px 13px;
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.timeline-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.step-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  padding: 2px 0;
+}
+
+.step-time {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.step-title {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.step-target {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+
+/* Output report card */
+.output-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 13px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.output-header-left,
+.output-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.output-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.output-tag.streaming {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.output-tag.delivered {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.output-tag.failed {
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font: 500 11.5px var(--font-sans);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.output-body {
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.output-raw {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--surface-code);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.output-placeholder {
+  padding: 14px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.error-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--err) 40%, var(--border));
+  background: var(--err-soft);
+  color: var(--err);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Streaming caret animation */
+.stream-caret {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: blink 0.9s steps(1) infinite;
+}
+
+@keyframes blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Formatted Markdown styles */
+.md-h {
+  margin: 14px 0 6px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.md-h:first-child {
+  margin-top: 0;
+}
+
+.md-h1 {
+  font-size: 18px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.md-h2 {
+  font-size: 16px;
+}
+
+.md-h3 {
+  font-size: 14.5px;
+}
+
+.md-h4 {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.md-p {
+  margin: 0 0 10px;
+}
+
+.md-p:last-child {
+  margin-bottom: 0;
+}
+
+.md-list {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.md-list:last-child {
+  margin-bottom: 0;
+}
+
+.md-list li {
+  margin: 3px 0;
+}
+
+.md-inline-code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  word-break: break-word;
+}
+
+.md-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-code-block {
+  margin: 10px 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-code);
+  overflow: hidden;
+}
+
+.md-code-block:last-child {
+  margin-bottom: 0;
+}
+
+.md-code-lang {
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.md-code-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.md-quote {
+  margin: 10px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border-radius: 0 6px 6px 0;
+}
+
+.md-hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+.md-table-wrap {
+  margin: 10px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.md-table th,
+.md-table td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.md-table th:last-child,
+.md-table td:last-child {
+  border-right: 0;
+}
+
+.md-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.md-table th {
+  background: var(--surface-subtle);
+  font-weight: 600;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .topbar-inner,
+  .container {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .run-body {
+    padding: 12px;
+  }
+}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-title">AGY Subagent Monitor</span>
+      </div>
+      <div class="topbar-meta">
+        <span id="thread-pill" class="meta-pill mono" hidden></span>
+        <span id="count-pill" class="meta-pill">0 tác vụ</span>
+        <span id="conn-status" class="conn-pill offline">
+          <span class="dot pulse" aria-hidden="true"></span>
+          <span class="conn-label">Đang kết nối</span>
+        </span>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <div id="feed" class="feed"></div>
+  </main>
+  <script>
+(function initMarkdown(globalScope) {
+  'use strict';
+
+  /**
+   * Splits a single line of text into inline formatting tokens (code, bold, italic, link, text).
+   */
+  function parseInlineTokens(text) {
+    const tokens = [];
+    const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[([^\]]+)\]\(([^)\s]+)\))/g;
+    let cursor = 0;
+    let match;
+
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > cursor) {
+        tokens.push({ type: 'text', value: text.slice(cursor, match.index) });
+      }
+
+      const full = match[0];
+      if (full.startsWith('`')) {
+        tokens.push({ type: 'code', value: full.slice(1, -1) });
+      } else if (full.startsWith('**')) {
+        tokens.push({ type: 'strong', value: full.slice(2, -2) });
+      } else if (full.startsWith('*')) {
+        tokens.push({ type: 'em', value: full.slice(1, -1) });
+      } else {
+        tokens.push({ type: 'link', label: match[2], href: match[3] });
+      }
+
+      cursor = match.index + full.length;
+    }
+
+    if (cursor < text.length) {
+      tokens.push({ type: 'text', value: text.slice(cursor) });
+    }
+
+    return tokens;
+  }
+
+  function isTableSeparator(line) {
+    return /^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(line);
+  }
+
+  function splitTableRow(line) {
+    let trimmed = line.trim();
+    if (trimmed.startsWith('|')) {
+      trimmed = trimmed.slice(1);
+    }
+    if (trimmed.endsWith('|')) {
+      trimmed = trimmed.slice(0, -1);
+    }
+    return trimmed.split('|').map((cell) => cell.trim());
+  }
+
+  /**
+   * Parses Markdown text (including partial mid-stream blocks) into structured block AST nodes.
+   */
+  function parseMarkdownBlocks(input) {
+    const normalized = String(input || '').replace(/\r\n?/g, '\n');
+    const lines = normalized.split('\n');
+    const blocks = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (!trimmed) {
+        i += 1;
+        continue;
+      }
+
+      // Fenced code block (gracefully handles unclosed fences while streaming).
+      const fenceMatch = line.match(/^\s*```([a-zA-Z0-9_+#.-]*)\s*$/);
+      if (fenceMatch) {
+        const lang = fenceMatch[1] || '';
+        const codeLines = [];
+        let closed = false;
+        i += 1;
+        while (i < lines.length) {
+          if (/^\s*```\s*$/.test(lines[i])) {
+            closed = true;
+            i += 1;
+            break;
+          }
+          codeLines.push(lines[i]);
+          i += 1;
+        }
+        blocks.push({ type: 'code', lang, content: codeLines.join('\n'), closed });
+        continue;
+      }
+
+      // ATX heading (# to ####).
+      const headingMatch = line.match(/^\s*(#{1,4})\s+(.+?)\s*#*\s*$/);
+      if (headingMatch) {
+        blocks.push({
+          type: 'heading',
+          level: headingMatch[1].length,
+          text: headingMatch[2],
+        });
+        i += 1;
+        continue;
+      }
+
+      // Horizontal rule.
+      if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+        blocks.push({ type: 'hr' });
+        i += 1;
+        continue;
+      }
+
+      // Pipe table (header row + separator row + body rows).
+      if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+        const headers = splitTableRow(line);
+        const rows = [];
+        i += 2;
+        while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+          rows.push(splitTableRow(lines[i]));
+          i += 1;
+        }
+        blocks.push({ type: 'table', headers, rows });
+        continue;
+      }
+
+      // Blockquote.
+      if (/^\s*>\s?/.test(line)) {
+        const quoteLines = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+          quoteLines.push(lines[i].replace(/^\s*>\s?/, ''));
+          i += 1;
+        }
+        blocks.push({ type: 'blockquote', text: quoteLines.join('\n') });
+        continue;
+      }
+
+      // Unordered list.
+      if (/^\s*[-*+]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
+          i += 1;
+        }
+        blocks.push({ type: 'list', ordered: false, items });
+        continue;
+      }
+
+      // Ordered list.
+      if (/^\s*\d+[.)]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''));
+          i += 1;
+        }
+        blocks.push({ type: 'list', ordered: true, items });
+        continue;
+      }
+
+      // Paragraph until next blank line or block boundary.
+      const paraLines = [];
+      while (i < lines.length) {
+        const cur = lines[i];
+        if (
+          !cur.trim() ||
+          /^\s*```/.test(cur) ||
+          /^\s*#{1,4}\s+/.test(cur) ||
+          /^\s*[-*+]\s+/.test(cur) ||
+          /^\s*\d+[.)]\s+/.test(cur) ||
+          /^\s*>\s?/.test(cur) ||
+          /^\s*([-*_])(?:\s*\1){2,}\s*$/.test(cur) ||
+          (cur.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
+        ) {
+          break;
+        }
+        paraLines.push(cur);
+        i += 1;
+      }
+
+      if (paraLines.length > 0) {
+        blocks.push({ type: 'paragraph', text: paraLines.join('\n') });
+      } else {
+        i += 1;
+      }
+    }
+
+    return blocks;
+  }
+
+  /**
+   * Appends inline formatted nodes into a target DOM element without using innerHTML.
+   */
+  function appendInlineNodes(doc, parent, text) {
+    const lines = String(text || '').split('\n');
+    lines.forEach((line, lineIndex) => {
+      if (lineIndex > 0) {
+        parent.append(doc.createElement('br'));
+      }
+      const tokens = parseInlineTokens(line);
+      for (const token of tokens) {
+        if (token.type === 'text') {
+          parent.append(doc.createTextNode(token.value));
+        } else if (token.type === 'code') {
+          const code = doc.createElement('code');
+          code.className = 'md-inline-code';
+          code.textContent = token.value;
+          parent.append(code);
+        } else if (token.type === 'strong') {
+          const strong = doc.createElement('strong');
+          strong.textContent = token.value;
+          parent.append(strong);
+        } else if (token.type === 'em') {
+          const em = doc.createElement('em');
+          em.textContent = token.value;
+          parent.append(em);
+        } else if (token.type === 'link') {
+          const span = doc.createElement('span');
+          span.className = 'md-link';
+          span.textContent = token.label;
+          span.title = token.href;
+          parent.append(span);
+        }
+      }
+    });
+  }
+
+  /**
+   * Renders Markdown text safely into a container element, with optional streaming caret.
+   */
+  function renderMarkdown(container, text, options = {}) {
+    const doc = container.ownerDocument;
+    const blocks = parseMarkdownBlocks(text);
+    const fragment = doc.createDocumentFragment();
+    let lastTextTarget = null;
+
+    for (const block of blocks) {
+      if (block.type === 'heading') {
+        const tag = `h${Math.min(Math.max(block.level + 1, 2), 5)}`;
+        const heading = doc.createElement(tag);
+        heading.className = `md-h md-h${block.level}`;
+        appendInlineNodes(doc, heading, block.text);
+        fragment.append(heading);
+        lastTextTarget = heading;
+      } else if (block.type === 'paragraph') {
+        const p = doc.createElement('p');
+        p.className = 'md-p';
+        appendInlineNodes(doc, p, block.text);
+        fragment.append(p);
+        lastTextTarget = p;
+      } else if (block.type === 'code') {
+        const wrapper = doc.createElement('div');
+        wrapper.className = 'md-code-block';
+        if (block.lang) {
+          const head = doc.createElement('div');
+          head.className = 'md-code-lang';
+          head.textContent = block.lang;
+          wrapper.append(head);
+        }
+        const pre = doc.createElement('pre');
+        const code = doc.createElement('code');
+        code.textContent = block.content;
+        pre.append(code);
+        wrapper.append(pre);
+        fragment.append(wrapper);
+        lastTextTarget = code;
+      } else if (block.type === 'list') {
+        const list = doc.createElement(block.ordered ? 'ol' : 'ul');
+        list.className = 'md-list';
+        for (const itemText of block.items) {
+          const li = doc.createElement('li');
+          appendInlineNodes(doc, li, itemText);
+          list.append(li);
+          lastTextTarget = li;
+        }
+        fragment.append(list);
+      } else if (block.type === 'blockquote') {
+        const quote = doc.createElement('blockquote');
+        quote.className = 'md-quote';
+        appendInlineNodes(doc, quote, block.text);
+        fragment.append(quote);
+        lastTextTarget = quote;
+      } else if (block.type === 'hr') {
+        const hr = doc.createElement('hr');
+        hr.className = 'md-hr';
+        fragment.append(hr);
+        lastTextTarget = null;
+      } else if (block.type === 'table') {
+        const wrap = doc.createElement('div');
+        wrap.className = 'md-table-wrap';
+        const table = doc.createElement('table');
+        table.className = 'md-table';
+
+        const thead = doc.createElement('thead');
+        const headRow = doc.createElement('tr');
+        for (const cell of block.headers) {
+          const th = doc.createElement('th');
+          appendInlineNodes(doc, th, cell);
+          headRow.append(th);
+        }
+        thead.append(headRow);
+        table.append(thead);
+
+        if (block.rows.length > 0) {
+          const tbody = doc.createElement('tbody');
+          for (const row of block.rows) {
+            const tr = doc.createElement('tr');
+            for (let c = 0; c < block.headers.length; c += 1) {
+              const td = doc.createElement('td');
+              appendInlineNodes(doc, td, row[c] || '');
+              tr.append(td);
+            }
+            tbody.append(tr);
+          }
+          table.append(tbody);
+        }
+
+        wrap.append(table);
+        fragment.append(wrap);
+        lastTextTarget = null;
+      }
+    }
+
+    if (options.streaming) {
+      const caret = doc.createElement('span');
+      caret.className = 'stream-caret';
+      caret.setAttribute('aria-hidden', 'true');
+      if (lastTextTarget) {
+        lastTextTarget.append(caret);
+      } else {
+        fragment.append(caret);
+      }
+    }
+
+    container.replaceChildren(fragment);
+  }
+
+  const api = {
+    parseInlineTokens,
+    parseMarkdownBlocks,
+    renderMarkdown,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  } else {
+    globalScope.AgyMarkdown = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+(function initMonitorApp() {
+  'use strict';
+
+  const POLL_ACTIVE_MS = 250;
+  const POLL_IDLE_MS = 1000;
+
+  const el = (id) => document.getElementById(id);
+
+  let previousRawState = '';
+  let lastState = null;
+  const expandedTimelines = new Set();
+  const rawViewRuns = new Set();
+
+  function createNode(parent, tag, text, cls) {
+    const node = document.createElement(tag);
+    if (text) {
+      node.textContent = text;
+    }
+    if (cls) {
+      node.className = cls;
+    }
+    if (parent) {
+      parent.append(node);
+    }
+    return node;
+  }
+
+  function formatDuration(seconds) {
+    if (typeof seconds !== 'number' || Number.isNaN(seconds) || seconds < 0) {
+      return '';
+    }
+    if (seconds < 60) {
+      return `${seconds.toFixed(1)} s`;
+    }
+    const mins = Math.floor(seconds / 60);
+    const rem = Math.round(seconds % 60);
+    return `${mins}m ${String(rem).padStart(2, '0')}s`;
+  }
+
+  function formatTokens(usage) {
+    if (!usage || typeof usage !== 'object') {
+      return '';
+    }
+    const total = usage.total_tokens || (usage.input_tokens || 0) + (usage.output_tokens || 0);
+    if (!total) {
+      return '';
+    }
+    return `${total.toLocaleString('en-US')} tokens`;
+  }
+
+  function formatModelBadge(run) {
+    if (run.model && run.effort) {
+      return `${run.model} (${run.effort})`;
+    }
+    if (run.model) {
+      return run.model;
+    }
+    if (run.effort) {
+      return `effort: ${run.effort}`;
+    }
+    return '';
+  }
+
+  function getRunOutputText(run) {
+    if (typeof run.finalOutput === 'string' && run.finalOutput.length > 0) {
+      return run.finalOutput;
+    }
+    if (typeof run.reply === 'string' && run.reply.length > 0) {
+      return run.reply;
+    }
+    return '';
+  }
+
+  function copyText(text, button) {
+    const originalLabel = button.textContent;
+    const markCopied = () => {
+      button.textContent = 'Đã sao chép';
+      setTimeout(() => {
+        if (button.isConnected) {
+          button.textContent = originalLabel;
+        }
+      }, 1500);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(markCopied).catch(() => fallbackCopy(text, markCopied));
+    } else {
+      fallbackCopy(text, markCopied);
+    }
+  }
+
+  function fallbackCopy(text, onSuccess) {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+      onSuccess();
+    } catch {
+      // Ignore clipboard failure when running in restricted frames.
+    }
+  }
+
+  function getStatusMeta(run) {
+    if (run.ok === true) {
+      return { cls: 'ok', active: false, label: run.state || 'Hoàn tất' };
+    }
+    if (run.ok === false) {
+      return { cls: 'bad', active: false, label: run.state || 'Chưa hoàn tất' };
+    }
+    if (run.state === 'Gián đoạn') {
+      return { cls: 'warn', active: false, label: 'Gián đoạn' };
+    }
+    return { cls: 'active', active: true, label: run.state || 'Đang xử lý' };
+  }
+
+  function renderOutputContent(container, text, isStreaming, isRaw) {
+    if (isRaw) {
+      const pre = document.createElement('pre');
+      pre.className = 'output-raw';
+      pre.textContent = text;
+      if (isStreaming) {
+        const caret = document.createElement('span');
+        caret.className = 'stream-caret';
+        pre.append(caret);
+      }
+      container.replaceChildren(pre);
+      return;
+    }
+
+    const body = document.createElement('div');
+    body.className = 'output-body';
+    window.AgyMarkdown.renderMarkdown(body, text, { streaming: isStreaming });
+    container.replaceChildren(body);
+  }
+
+  function createRunCard(run, threadId, runKey) {
+    const status = getStatusMeta(run);
+    const isRunning = !run.end && status.active;
+    const outputText = getRunOutputText(run);
+
+    const card = createNode(
+      null,
+      'article',
+      '',
+      `run-card${isRunning ? ' is-active' : ''}${run.ok === false ? ' is-error' : ''}`
+    );
+
+    // Card header with status, mode, model, duration, and timestamp.
+    const header = createNode(card, 'div', '', 'run-header');
+    const left = createNode(header, 'div', '', 'run-header-left');
+    const right = createNode(header, 'div', '', 'run-header-right');
+
+    const badge = createNode(left, 'span', '', `status-badge ${status.cls}`);
+    createNode(badge, 'span', '', `dot${isRunning ? ' pulse' : ''}`);
+    createNode(badge, 'span', status.label);
+
+    const modeLabel = run.mode === 'accept-edits' ? 'EDIT' : 'PLAN';
+    createNode(
+      left,
+      'span',
+      modeLabel,
+      `chip mono${run.mode === 'accept-edits' ? ' mode-edit' : ''}`
+    );
+
+    const modelText = formatModelBadge(run);
+    if (modelText) {
+      createNode(left, 'span', modelText, 'chip mono');
+    }
+
+    const tokensText = formatTokens(run.usage);
+    if (tokensText) {
+      createNode(right, 'span', tokensText, 'chip mono');
+    }
+
+    const durationNode = createNode(right, 'span', '', 'chip mono');
+    if (typeof run.durationSeconds === 'number') {
+      durationNode.textContent = formatDuration(run.durationSeconds);
+    } else if (run.end && run.start) {
+      durationNode.textContent = formatDuration((run.end - run.start) / 1000);
+    } else if (run.start && isRunning) {
+      durationNode.dataset.liveStart = String(run.start);
+      durationNode.textContent = formatDuration((Date.now() - run.start) / 1000);
+    } else {
+      durationNode.remove();
+    }
+
+    if (run.start) {
+      createNode(
+        right,
+        'time',
+        new Date(run.start).toLocaleTimeString('vi-VN'),
+        'run-time'
+      );
+    }
+
+    const body = createNode(card, 'div', '', 'run-body');
+
+    // Input prompt section.
+    const promptWrap = createNode(body, 'div');
+    const promptLabel = createNode(promptWrap, 'div', '', 'block-label');
+    createNode(promptLabel, 'span', 'Yêu cầu', 'block-title');
+    createNode(promptWrap, 'div', run.task || '', 'prompt-box');
+
+    // Collapsible execution timeline section.
+    const timeline = createNode(body, 'details', '', 'timeline');
+    timeline.open = expandedTimelines.has(runKey);
+    timeline.ontoggle = () => {
+      if (timeline.isConnected) {
+        if (timeline.open) {
+          expandedTimelines.add(runKey);
+        } else {
+          expandedTimelines.delete(runKey);
+        }
+      }
+    };
+
+    const summary = createNode(timeline, 'summary');
+    const summaryLeft = createNode(summary, 'span', '', 'timeline-summary-left');
+    createNode(summaryLeft, 'span', '', 'timeline-chevron');
+
+    const lastStep = run.steps.at(-1);
+    const activeToolTitle =
+      isRunning && lastStep && lastStep.title.startsWith('Đang chạy')
+        ? lastStep.title
+        : run.steps.length > 0
+          ? `Tiến trình thực thi · ${lastStep.title}`
+          : 'Chi tiết phiên làm việc';
+    createNode(summaryLeft, 'span', activeToolTitle, 'timeline-summary-text');
+    createNode(summary, 'span', `${run.steps.length} bước`, 'timeline-count');
+
+    const timelineBody = createNode(timeline, 'div', '', 'timeline-content');
+    const idsRow = createNode(timelineBody, 'div', '', 'timeline-ids');
+    createNode(idsRow, 'span', `Codex: ${threadId}`);
+    if (run.id) {
+      createNode(idsRow, 'span', `AGY: ${run.id}`);
+    }
+
+    for (const step of run.steps) {
+      const row = createNode(timelineBody, 'div', '', 'step-row');
+      createNode(row, 'time', new Date(step.time).toLocaleTimeString('vi-VN'), 'step-time');
+      createNode(row, 'span', step.title, 'step-title');
+      if (step.target) {
+        const shortTarget = step.target.includes('\\') || step.target.includes('/')
+          ? step.target.split(/[\\/]/).pop()
+          : step.target;
+        const targetEl = createNode(row, 'code', shortTarget, 'step-target');
+        targetEl.title = step.target;
+      }
+    }
+
+    // Error details callout when a run failed.
+    if (run.ok === false && run.error) {
+      createNode(body, 'div', run.error, 'error-box');
+    }
+
+    // Dedicated Output / Report section (streaming while running, delivered when done).
+    const shouldShowOutputBox = Boolean(outputText) || isRunning || Boolean(run.end);
+    if (shouldShowOutputBox) {
+      const outputBox = createNode(body, 'div', '', 'output-box');
+      const outputHeader = createNode(outputBox, 'div', '', 'output-header');
+      const outLeft = createNode(outputHeader, 'div', '', 'output-header-left');
+      const outActions = createNode(outputHeader, 'div', '', 'output-actions');
+
+      createNode(outLeft, 'span', 'Kết quả báo cáo', 'block-title');
+
+      if (isRunning) {
+        createNode(
+          outLeft,
+          'span',
+          outputText ? 'Đang stream' : 'Đang chờ phản hồi',
+          'output-tag streaming'
+        );
+      } else if (run.ok === true) {
+        createNode(outLeft, 'span', 'Đã gửi Agent', 'output-tag delivered');
+      } else {
+        createNode(outLeft, 'span', 'Chưa hoàn tất', 'output-tag failed');
+      }
+
+      const contentHost = createNode(outputBox, 'div');
+
+      if (outputText) {
+        const isRaw = rawViewRuns.has(runKey);
+        const toggleBtn = createNode(
+          outActions,
+          'button',
+          isRaw ? 'Định dạng' : 'Raw',
+          `btn${isRaw ? ' active' : ''}`
+        );
+        toggleBtn.type = 'button';
+        toggleBtn.onclick = () => {
+          const nextRaw = !rawViewRuns.has(runKey);
+          if (nextRaw) {
+            rawViewRuns.add(runKey);
+          } else {
+            rawViewRuns.delete(runKey);
+          }
+          toggleBtn.textContent = nextRaw ? 'Định dạng' : 'Raw';
+          toggleBtn.className = `btn${nextRaw ? ' active' : ''}`;
+          renderOutputContent(contentHost, outputText, isRunning, nextRaw);
+        };
+
+        const copyBtn = createNode(outActions, 'button', 'Sao chép', 'btn');
+        copyBtn.type = 'button';
+        copyBtn.onclick = () => copyText(outputText, copyBtn);
+
+        renderOutputContent(contentHost, outputText, isRunning, isRaw);
+      } else if (isRunning) {
+        const placeholder = createNode(
+          contentHost,
+          'div',
+          'AGY đang xử lý và chưa xuất nội dung phản hồi',
+          'output-placeholder'
+        );
+        createNode(placeholder, 'span', '', 'stream-caret');
+      } else {
+        createNode(
+          contentHost,
+          'div',
+          'Không có nội dung phản hồi từ AGY.',
+          'output-placeholder'
+        );
+      }
+    }
+
+    return card;
+  }
+
+  function renderState(state) {
+    const shouldAutoScroll =
+      !previousRawState ||
+      document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 96;
+
+    const threadPill = el('thread-pill');
+    if (state.thread) {
+      threadPill.textContent = `Thread ${state.thread.slice(0, 8)}`;
+      threadPill.title = state.thread;
+      threadPill.hidden = false;
+    }
+
+    const countPill = el('count-pill');
+    countPill.textContent = `${state.runs.length} tác vụ`;
+
+    const feed = el('feed');
+
+    if (!state.runs.length) {
+      feed.replaceChildren();
+      const empty = createNode(feed, 'div', '', 'empty-state');
+      createNode(empty, 'p', 'Đang chờ Codex giao nhiệm vụ', 'empty-title');
+      createNode(
+        empty,
+        'p',
+        'Khi tác vụ bắt đầu, tiến trình thực thi và kết quả báo cáo sẽ hiển thị trực tiếp tại đây.',
+        'empty-sub'
+      );
+    } else {
+      const existingByKey = new Map();
+      for (const child of Array.from(feed.children)) {
+        if (child.dataset && child.dataset.runKey) {
+          existingByKey.set(child.dataset.runKey, child);
+        } else {
+          child.remove();
+        }
+      }
+
+      const activeKeys = new Set();
+      state.runs.forEach((run, index) => {
+        const runKey = `${run.start}-${run.pid || index}`;
+        const snapshot = JSON.stringify(run);
+        activeKeys.add(runKey);
+
+        const existing = existingByKey.get(runKey);
+        if (existing && existing.dataset.snapshot === snapshot) {
+          return;
+        }
+
+        const nextCard = createRunCard(run, state.thread, runKey);
+        nextCard.dataset.runKey = runKey;
+        nextCard.dataset.snapshot = snapshot;
+
+        if (existing) {
+          existing.replaceWith(nextCard);
+        } else {
+          feed.append(nextCard);
+        }
+      });
+
+      for (const [key, node] of existingByKey.entries()) {
+        if (!activeKeys.has(key)) {
+          node.remove();
+        }
+      }
+    }
+
+    if (shouldAutoScroll) {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    }
+  }
+
+  function updateLiveTimers() {
+    const nodes = document.querySelectorAll('[data-live-start]');
+    const now = Date.now();
+    for (const node of nodes) {
+      const start = Number(node.dataset.liveStart);
+      if (start) {
+        node.textContent = formatDuration((now - start) / 1000);
+      }
+    }
+  }
+
+  function hasActiveRuns(state) {
+    if (!state || !Array.isArray(state.runs)) {
+      return false;
+    }
+    return state.runs.some((run) => !run.end && run.state !== 'Gián đoạn');
+  }
+
+  function setConnectionStatus(online) {
+    const statusEl = el('conn-status');
+    const dot = statusEl.querySelector('.dot');
+    const label = statusEl.querySelector('.conn-label');
+    if (online) {
+      statusEl.className = 'conn-pill';
+      dot.className = 'dot';
+      label.textContent = 'Trực tuyến';
+    } else {
+      statusEl.className = 'conn-pill offline';
+      dot.className = 'dot pulse';
+      label.textContent = 'Mất kết nối · Đang thử lại';
+    }
+  }
+
+  async function pollState() {
+    let nextInterval = POLL_IDLE_MS;
+    try {
+      const response = await fetch('state', { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error('Bad state response');
+      }
+      const raw = await response.text();
+      if (previousRawState !== raw) {
+        lastState = JSON.parse(raw);
+        renderState(lastState);
+        previousRawState = raw;
+      }
+      setConnectionStatus(true);
+      if (hasActiveRuns(lastState)) {
+        nextInterval = POLL_ACTIVE_MS;
+      }
+    } catch {
+      setConnectionStatus(false);
+      nextInterval = POLL_IDLE_MS;
+    }
+    setTimeout(pollState, nextInterval);
+  }
+
+  setInterval(updateLiveTimers, 500);
+  pollState();
+})();
+  </script>
+</body>
+</html>
