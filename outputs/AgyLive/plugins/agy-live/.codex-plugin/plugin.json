@@ -6,6 +6,7 @@
   "interface": {
     "displayName": "AGY Subagent",
     "shortDescription": "Giao việc cho AGY và để Codex kiểm tra kết quả",
+    "longDescription": "Integrates AGY subagent capabilities into Codex workflows.",
     "defaultPrompt": [
       "Giao cho AGY rà soát các thay đổi hiện tại. Hãy kiểm chứng từng lỗi AGY báo.",
       "Tiếp tục phiên AGY vừa rồi và yêu cầu AGY kiểm tra lại phần còn thiếu.",
