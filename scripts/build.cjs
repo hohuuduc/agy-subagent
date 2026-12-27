@@ -59,10 +59,13 @@ function buildPanelHtml(uiDir, targetPath) {
 /**
  * Builds the distributable plugin and orchestration docs under outputs/.
  */
-function buildOutputs() {
-  const skillSrcDir = path.join(SRC_DIR, 'agy-live');
+function buildOutputs(options = {}) {
+  const rootDir = options.rootDir || ROOT_DIR;
+  const srcDir = options.srcDir || SRC_DIR;
+  const outputsDir = options.outputsDir || OUTPUTS_DIR;
+  const skillSrcDir = path.join(srcDir, 'agy-live');
   const skillOutDir = path.join(
-    OUTPUTS_DIR,
+    outputsDir,
     'AgyLive',
     'plugins',
     'agy-live',
@@ -70,28 +73,31 @@ function buildOutputs() {
     'agy-live'
   );
 
+  // Remove legacy nested marketplace directory inside outputs/AgyLive.
+  fs.rmSync(path.join(outputsDir, 'AgyLive', '.agents'), { recursive: true, force: true });
+
   copyFileEnsureDir(
-    path.join(SRC_DIR, 'plugin', 'marketplace.json'),
-    path.join(OUTPUTS_DIR, 'AgyLive', '.agents', 'plugins', 'marketplace.json')
+    path.join(srcDir, 'plugin', 'marketplace.json'),
+    path.join(rootDir, '.agents', 'plugins', 'marketplace.json')
   );
 
   copyFileEnsureDir(
-    path.join(SRC_DIR, 'plugin', 'plugin.json'),
-    path.join(OUTPUTS_DIR, 'AgyLive', 'plugins', 'agy-live', '.codex-plugin', 'plugin.json')
+    path.join(srcDir, 'plugin', 'plugin.json'),
+    path.join(outputsDir, 'AgyLive', 'plugins', 'agy-live', '.codex-plugin', 'plugin.json')
   );
 
   syncDirectory(skillSrcDir, skillOutDir, new Set(['ui']));
   buildPanelHtml(path.join(skillSrcDir, 'ui'), path.join(skillOutDir, 'panel.html'));
 
   copyFileEnsureDir(
-    path.join(SRC_DIR, 'docs', 'AGENTS.md'),
-    path.join(OUTPUTS_DIR, 'AGENTS.md')
+    path.join(srcDir, 'docs', 'AGENTS.md'),
+    path.join(outputsDir, 'AGENTS.md')
   );
 }
 
 if (require.main === module) {
   buildOutputs();
-  console.log('Build completed: outputs/AgyLive and outputs/AGENTS.md updated.');
+  console.log('Build completed: .agents/plugins/marketplace.json, outputs/AgyLive, and outputs/AGENTS.md updated.');
 }
 
 module.exports = {

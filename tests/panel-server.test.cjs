@@ -6,22 +6,12 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { buildOutputs } = require('../scripts/build.cjs');
+const { buildPanelHtml } = require('../scripts/build.cjs');
 const { createPanelStore } = require('../src/agy-live/lib/panel-store.cjs');
 const { startPanelServer } = require('../src/agy-live/lib/panel-server.cjs');
 
 const THREAD_ID = '01a2b5ce-948c-7701-8621-e8a07bf30020';
-const BUILT_HTML_PATH = path.resolve(
-  __dirname,
-  '..',
-  'outputs',
-  'AgyLive',
-  'plugins',
-  'agy-live',
-  'skills',
-  'agy-live',
-  'panel.html'
-);
+const UI_SRC_DIR = path.resolve(__dirname, '..', 'src', 'agy-live', 'ui');
 
 function httpGet(url) {
   return new Promise((resolve, reject) => {
@@ -41,15 +31,16 @@ function httpGet(url) {
 }
 
 test('startPanelServer serves built panel.html and state JSON with CSP headers', async () => {
-  buildOutputs();
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-panel-server-'));
+  const htmlPath = path.join(tempRoot, 'panel.html');
+  buildPanelHtml(UI_SRC_DIR, htmlPath);
   let handle;
   try {
     const store = createPanelStore(THREAD_ID, tempRoot);
     const url = await new Promise((resolve) => {
       handle = startPanelServer({
         store,
-        htmlPath: BUILT_HTML_PATH,
+        htmlPath,
         onReady: resolve,
       });
     });
