@@ -5,6 +5,7 @@
   const POLL_IDLE_MS = 1000;
 
   const el = (id) => document.getElementById(id);
+  const homePath = document.body.dataset.homePath || '';
 
   let previousRawState = '';
   let lastState = null;
@@ -330,7 +331,64 @@
     return card;
   }
 
+  const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'short', timeStyle: 'short',
+  });
+
+  function normalize(text) {
+    return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+  }
+
+  function renderHome() {
+    const { threads } = lastState;
+    document.title = 'Hội thoại · AGY Subagent Monitor';
+    el('home').hidden = false;
+    const query = normalize(el('search').value.trim());
+    const onlyActive = el('active-only').checked;
+    const results = threads.filter((item) =>
+      (!onlyActive || item.active) && normalize(item.title + ' ' + item.thread).includes(query)
+    );
+    el('count-pill').hidden = false;
+    el('count-pill').textContent = threads.length + ' hội thoại';
+    el('summary').textContent = results.length + ' hội thoại · Mới nhất trước';
+    const list = el('threads');
+    const focused = document.activeElement?.dataset.thread;
+    const rows = document.createDocumentFragment();
+    let restoreFocus;
+    for (const item of results) {
+      const row = createNode(rows, 'a', '', 'thread-row');
+      row.href = homePath + encodeURIComponent(item.thread) + '/';
+      row.dataset.thread = item.thread;
+      if (focused === item.thread) restoreFocus = row;
+      const info = createNode(row, 'div', '', 'thread-info');
+      createNode(info, 'strong', item.title || 'Hội thoại AGY', 'thread-title');
+      const meta = createNode(info, 'div', '', 'thread-meta');
+      createNode(meta, 'span', item.count + ' tác vụ');
+      createNode(meta, 'time', dateFormat.format(item.updated));
+      createNode(meta, 'code', item.thread.slice(-8)).title = item.thread;
+      const tone = item.active ? 'live' : item.state === 'Hoàn tất' ? 'done' : 'stopped';
+      const status = createNode(row, 'span', '', 'thread-status ' + tone);
+      createNode(status, 'span', '', 'dot');
+      createNode(status, 'span', item.state);
+      createNode(row, 'span', '›', 'thread-arrow').setAttribute('aria-hidden', 'true');
+    }
+    if (!results.length) {
+      const empty = createNode(rows, 'div', '', 'empty-state');
+      createNode(empty, 'p', threads.length ? 'Không tìm thấy hội thoại' : 'Chưa có hội thoại AGY', 'empty-title');
+      createNode(empty, 'p', threads.length ? 'Thử đổi từ khóa hoặc bỏ bộ lọc.' :
+        'Hội thoại sẽ xuất hiện ở đây khi Codex giao việc cho AGY.', 'empty-sub');
+    }
+    list.replaceChildren(rows);
+    restoreFocus?.focus({ preventScroll: true });
+  }
+
+  el('search').addEventListener('input', renderHome);
+  el('active-only').addEventListener('change', renderHome);
+
   function renderState(state) {
+    if (state.threads) return renderHome();
+    el('back-home').hidden = !state.home;
+    el('count-pill').hidden = false;
     const shouldAutoScroll =
       !previousRawState ||
       document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 96;
@@ -437,7 +495,7 @@
   async function pollState() {
     let nextInterval = POLL_IDLE_MS;
     try {
-      const response = await fetch('state', { cache: 'no-store' });
+      const response = await fetch(homePath + 'state', { cache: 'no-store' });
       if (!response.ok) {
         throw new Error('Bad state response');
       }
@@ -448,7 +506,9 @@
         previousRawState = raw;
       }
       setConnectionStatus(true);
-      if (hasActiveRuns(lastState)) {
+      if (lastState.threads) {
+        nextInterval = document.hidden ? 15000 : 3000;
+      } else if (hasActiveRuns(lastState)) {
         nextInterval = POLL_ACTIVE_MS;
       }
     } catch {

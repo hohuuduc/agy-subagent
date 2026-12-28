@@ -66,6 +66,7 @@ function runBuiltLiveWithMock(cliArgs, mockEvents, exitCode = 0) {
     : null;
 
   const threadDir = path.join(tempRoot, 'AgySubagent', 'threads', THREAD_ID);
+  assert.equal(fs.existsSync(path.join(threadDir, 'panel.json')), false);
   const runFiles = fs.existsSync(threadDir)
     ? fs.readdirSync(threadDir).filter((f) => f.endsWith('.run.json'))
     : [];

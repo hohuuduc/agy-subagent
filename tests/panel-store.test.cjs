@@ -22,6 +22,11 @@ test('createPanelStore records finalOutput, errors, usage, and optional model me
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-panel-store-'));
   try {
     const store = createPanelStore(THREAD_ID, tempRoot);
+    const url = 'http://127.0.0.1:12345/legacy/';
+    fs.writeFileSync(store.configPath, JSON.stringify({ pid: process.pid, url }));
+    assert.equal(store.getActiveUrl(), null);
+    store.saveServerConfig(process.pid, url);
+    assert.equal(store.getActiveUrl(), url);
 
     const reportDefault = store.begin('default task', 'plan', undefined);
     reportDefault('start', 'Đang kết nối · plan', 'default task');

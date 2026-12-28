@@ -17,7 +17,7 @@
       </div>
       <div class="topbar-meta">
         <span id="thread-pill" class="meta-pill mono" hidden></span>
-        <span id="count-pill" class="meta-pill">0 tác vụ</span>
+        <span id="count-pill" class="meta-pill" hidden></span>
         <span id="conn-status" class="conn-pill offline">
           <span class="dot pulse" aria-hidden="true"></span>
           <span class="conn-label">Đang kết nối</span>
@@ -26,6 +26,18 @@
     </div>
   </header>
   <main class="container">
+    <a id="back-home" href="/" hidden>← Tất cả hội thoại</a>
+    <section id="home" hidden>
+      <div class="home-head">
+        <h1>Hội thoại</h1>
+        <input id="search" type="search" placeholder="Tìm theo tác vụ hoặc ID" aria-label="Tìm hội thoại" autocomplete="off">
+      </div>
+      <div class="home-tools">
+        <span id="summary" role="status"></span>
+        <label><input type="checkbox" id="active-only"> Chỉ đang chạy</label>
+      </div>
+      <div id="threads"></div>
+    </section>
     <div id="feed" class="feed"></div>
   </main>
   <script>

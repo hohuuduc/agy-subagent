@@ -51,12 +51,20 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
 
   function readRuns() {
     return fs
-      .readdirSync(dir)
-      .filter((name) => name.endsWith('.run.json'))
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.run.json'))
+      .map((entry) => entry.name)
       .sort()
       .slice(-MAX_STORED_RUNS)
-      .map((name) => {
-        const record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+      .flatMap((name) => {
+        let record;
+        try {
+          record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+        } catch {
+          // One unreadable record should not hide the rest of the conversation.
+          return [];
+        }
+        if (!record || typeof record.start !== 'number' || record.thread !== thread) return [];
         if (!record.end && !isProcessAlive(record.pid)) {
           record.state = 'Gián đoạn';
         }
@@ -152,7 +160,8 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
   function getActiveUrl() {
     try {
       const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (isProcessAlive(config.pid)) {
+      // Older daemons return 404 at / and cannot serve the new Home entry point.
+      if (config.rootHome === true && isProcessAlive(config.pid)) {
         return config.url;
       }
       return null;
@@ -162,11 +171,12 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
   }
 
   function saveServerConfig(pid, url) {
-    writeJsonAtomic(configPath, { pid, url });
+    writeJsonAtomic(configPath, { pid, url, rootHome: true });
   }
 
   return {
     thread,
+    localAppData,
     dir,
     configPath,
     readRuns,

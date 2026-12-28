@@ -9,24 +9,89 @@ const {
 const { requireThreadId, createPanelStore } = require('./lib/panel-store.cjs');
 const { startPanelServer } = require('./lib/panel-server.cjs');
 
-const thread = requireThreadId();
-const store = createPanelStore(thread);
+/**
+ * Parses CLI flags accepted by panel.cjs.
+ */
+function parsePanelArgs(rawArgs) {
+  const queue = [...rawArgs];
+  let list = false;
+  let serve = false;
+  let home = false;
+  let threadArg;
+
+  while (queue.length > 0) {
+    const token = queue.shift();
+    if (token === '--home') {
+      home = true;
+      continue;
+    }
+
+    if (token === '--list') {
+      list = true;
+      continue;
+    }
+
+    if (token === '--serve') {
+      serve = true;
+      continue;
+    }
+
+    if (token === '--thread') {
+      if (queue.length === 0) {
+        throw new Error('Missing value for --thread');
+      }
+      threadArg = queue.shift();
+      continue;
+    }
+
+    if (token.startsWith('--thread=')) {
+      threadArg = token.slice('--thread='.length);
+      continue;
+    }
+
+    throw new Error('Unexpected option');
+  }
+
+  if ((list && serve) || (home && (list || threadArg !== undefined))) {
+    throw new Error('Unexpected option');
+  }
+
+  return { list, serve, threadArg, home };
+}
+
+/**
+ * Resolves and validates the target thread ID using the existing validator.
+ */
+function resolveThreadId(threadArg, env = process.env) {
+  if (threadArg !== undefined) {
+    try {
+      return requireThreadId({ CODEX_THREAD_ID: threadArg });
+    } catch {
+      throw new Error('Invalid --thread');
+    }
+  }
+  return requireThreadId(env);
+}
 
 /**
  * Spawns a detached panel server process and waits until its URL is written.
  */
-function ensurePanelServer() {
+function ensurePanelServer(store, flags, onReady) {
   const existingUrl = store.getActiveUrl();
   if (existingUrl) {
-    console.log(existingUrl);
+    onReady(existingUrl);
     return;
   }
 
-  const daemon = childProcess.spawn(process.execPath, [__filename, '--serve'], {
-    detached: true,
-    windowsHide: true,
-    stdio: 'ignore',
-  });
+  const daemon = childProcess.spawn(
+    process.execPath,
+    [__filename, '--serve', ...flags],
+    {
+      detached: true,
+      windowsHide: true,
+      stdio: 'ignore',
+    }
+  );
   daemon.unref();
 
   let attempts = 0;
@@ -34,7 +99,7 @@ function ensurePanelServer() {
     const url = store.getActiveUrl();
     if (url) {
       clearInterval(timer);
-      console.log(url);
+      onReady(url);
       return;
     }
 
@@ -46,22 +111,47 @@ function ensurePanelServer() {
   }, SERVER_POLL_INTERVAL_MS);
 }
 
-if (require.main === module) {
-  if (process.argv.includes('--list')) {
-    console.log(JSON.stringify(store.listRunSummaries()));
-  } else if (process.argv.includes('--serve')) {
-    startPanelServer({
-      store,
-      htmlPath: path.join(__dirname, 'panel.html'),
-      onReady: (url) => console.log(url),
-    });
-  } else {
-    ensurePanelServer();
+function openHome(url) {
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{48}\/$/.test(url)) {
+    throw new Error('Invalid Monitor URL');
+  }
+  const homeUrl = new URL('/', url).href;
+  console.log(homeUrl);
+  if (process.platform === 'win32') {
+    childProcess.spawn('explorer.exe', [homeUrl], { stdio: 'ignore', windowsHide: true }).unref();
   }
 }
 
-module.exports = {
-  begin: store.begin,
-  current: store.getActiveUrl,
-  thread,
-};
+function runPanelCli(rawArgs = process.argv.slice(2), env = process.env) {
+  const options = parsePanelArgs(rawArgs);
+  // Home has its own server config, separate from all UUID-based chat directories.
+  const thread = options.home ? 'home' : resolveThreadId(options.threadArg, env);
+  const store = createPanelStore(thread);
+
+  if (options.list) {
+    console.log(JSON.stringify(store.listRunSummaries()));
+  } else if (options.serve) {
+    startPanelServer({
+      store,
+      catalog: options.home ? require('./lib/thread-catalog.cjs').createThreadCatalog() : null,
+      htmlPath: path.join(__dirname, 'panel.html'),
+      onReady: (url) => console.log(url),
+    });
+  } else if (options.home) {
+    ensurePanelServer(store, ['--home'], openHome);
+  } else {
+    ensurePanelServer(store, ['--thread', thread], console.log);
+  }
+}
+
+if (require.main === module) {
+  runPanelCli();
+} else {
+  const thread = requireThreadId();
+  const store = createPanelStore(thread);
+  module.exports = {
+    begin: store.begin,
+    current: store.getActiveUrl,
+    thread,
+  };
+}

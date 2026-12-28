@@ -34,6 +34,10 @@ test('buildOutputs places marketplace.json at repo root pointing to outputs/AgyL
     assert.equal(agyLivePlugin.source.path, './outputs/AgyLive/plugins/agy-live');
 
     const resolvedPluginDir = path.resolve(tempRoot, agyLivePlugin.source.path);
+    const skill = path.join(resolvedPluginDir, 'skills', 'agy-live');
+    assert.match(fs.readFileSync(path.join(skill, 'AGY Monitor.cmd'), 'utf8'), /"%~dp0panel.cjs" --home/);
+    assert.ok(fs.existsSync(path.join(skill, 'lib', 'thread-catalog.cjs')));
+    assert.match(fs.readFileSync(path.join(skill, 'panel.html'), 'utf8'), /id="home"/);
     assert.equal(
       fs.existsSync(path.join(resolvedPluginDir, '.codex-plugin', 'plugin.json')),
       true
