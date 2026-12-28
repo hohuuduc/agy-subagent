@@ -16,4 +16,4 @@ Dùng `--resume` cho việc nối tiếp và mở phiên mới cho việc độc
 
 ### Người dùng tự bật Monitor
 
-Người dùng nhấp đúp vào `AGY Monitor.cmd` cạnh `SKILL.md` rồi chọn hội thoại trên trang chủ. Không cần nhập ID. Khi được hỏi, agent chỉ cung cấp liên kết đến tệp này. Tiến trình vẫn được lưu khi Monitor tắt.
+Người dùng tự chạy `node skills/agy-live/panel.cjs --home` từ thư mục gốc dự án. Khi được hỏi, agent chỉ cung cấp lệnh này. Tiến trình vẫn được lưu khi Monitor tắt.

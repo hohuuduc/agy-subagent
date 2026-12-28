@@ -10,4 +10,4 @@ Chạy Node ngoài sandbox từ thư mục dự án. Dùng đường dẫn tuy�
 2. Mở phiên mới cho việc độc lập. Với việc nối tiếp, tra ID phiên AGY trong cuộc trò chuyện hiện tại bằng `node panel.cjs --list`, rồi dùng `--resume ID`. Đây là cách duy nhất agent được chạy panel.cjs. Tiến trình vẫn được lưu khi Monitor tắt.
 3. Giao đúng phạm vi, yêu cầu kết quả ngắn gọn. Không gửi bí mật hoặc giao trùng. Chờ tiến trình kết thúc. stdout chứa câu trả lời cuối. Mã thoát khác 0 là thất bại. Kiểm chứng kết quả và báo ngắn gọn.
 
-Người dùng nhấp đúp vào `AGY Monitor.cmd` cạnh `SKILL.md` rồi chọn hội thoại trên trang chủ. Không cần nhập ID. Khi được hỏi, agent chỉ cung cấp liên kết đến tệp này. Tiến trình vẫn được lưu khi Monitor tắt.
+Người dùng tự chạy `node panel.cjs --home` trong thư mục chứa `SKILL.md` rồi chọn hội thoại trên trang chủ. Khi được hỏi, agent chỉ cung cấp lệnh này. Tiến trình vẫn được lưu khi Monitor tắt.

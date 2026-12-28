@@ -11,7 +11,7 @@ const { createPanelStore } = require('../src/agy-live/lib/panel-store.cjs');
 const { startPanelServer } = require('../src/agy-live/lib/panel-server.cjs');
 
 const THREAD_ID = '01a2b5ce-948c-7701-8621-e8a07bf30020';
-const UI_SRC_DIR = path.resolve(__dirname, '..', 'src', 'agy-live', 'ui');
+const UI_SRC_DIR = path.resolve(__dirname, '..', 'src', 'ui');
 
 function httpGet(url) {
   return new Promise((resolve, reject) => {

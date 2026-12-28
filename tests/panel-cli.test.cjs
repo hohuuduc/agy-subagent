@@ -152,27 +152,41 @@ test('Home launcher uses one shared server without a chat ID or PowerShell', () 
       const cp = require('node:child_process');
       const { createPanelStore } = require('./src/agy-live/lib/panel-store.cjs');
       const store = createPanelStore('home');
-      const url = 'http://127.0.0.1:54321/' + 'a'.repeat(48) + '/';
+      const url = 'http://127.0.0.1:8787/' + 'a'.repeat(48) + '/';
+      store.saveServerConfig(process.pid, process.env.TEST_HOME === 'reuse' ? url : url.replace('8787', '54321'));
       Object.defineProperty(process, 'platform', { value: 'win32' });
       cp.spawn = (file, args) => {
         console.error(JSON.stringify([file, ...args]));
+        if (process.env.TEST_HOME === 'busy') {
+          return { unref() {}, once(event, fn) { fn(98); } };
+        }
         if (file === process.execPath) store.saveServerConfig(process.pid, url);
-        return { unref() {} };
+        return { unref() {}, once() {} };
       };
       process.argv = [process.execPath, process.env.PANEL_PATH, '--home'];
       require('node:module').runMain();
     `;
     const env = { ...process.env, LOCALAPPDATA: root, PANEL_PATH };
     delete env.CODEX_THREAD_ID;
-    const result = childProcess.spawnSync(process.execPath, ['-e', source], {
-      cwd: path.resolve(__dirname, '..'), env, encoding: 'utf8',
+    const launch = mode => childProcess.spawnSync(process.execPath, ['-e', source], {
+      cwd: path.resolve(__dirname, '..'), env: { ...env, TEST_HOME: mode }, encoding: 'utf8',
     });
+    const result = launch('legacy');
     assert.equal(result.status, 0, result.stderr);
     const calls = result.stderr.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(result.stdout.trim(), 'http://127.0.0.1:8787/');
     assert.deepEqual(calls, [
       [process.execPath, PANEL_PATH, '--serve', '--home'],
       ['explorer.exe', result.stdout.trim()],
     ]);
+    const busy = launch('busy');
+    assert.equal(busy.status, 1);
+    assert.match(busy.stderr, /8787 đang được sử dụng/);
+    assert.doesNotMatch(busy.stderr, /explorer/);
+
+    const reuse = launch('reuse');
+    assert.equal(reuse.status, 0, reuse.stderr);
+    assert.deepEqual(JSON.parse(reuse.stderr), ['explorer.exe', 'http://127.0.0.1:8787/']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

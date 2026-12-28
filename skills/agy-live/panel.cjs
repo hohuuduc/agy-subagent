@@ -8,6 +8,9 @@ const {
 } = require('./lib/constants.cjs');
 const { requireThreadId, createPanelStore } = require('./lib/panel-store.cjs');
 const { startPanelServer } = require('./lib/panel-server.cjs');
+const HOME_PORT = 8787;
+const HOME_ORIGIN = `http://127.0.0.1:${HOME_PORT}/`;
+const PORT_BUSY_EXIT = 98;
 
 /**
  * Parses CLI flags accepted by panel.cjs.
@@ -77,7 +80,12 @@ function resolveThreadId(threadArg, env = process.env) {
  * Spawns a detached panel server process and waits until its URL is written.
  */
 function ensurePanelServer(store, flags, onReady) {
-  const existingUrl = store.getActiveUrl();
+  const home = flags.includes('--home');
+  function activeUrl() {
+    const url = store.getActiveUrl();
+    return home && !url?.startsWith(HOME_ORIGIN) ? null : url;
+  }
+  const existingUrl = activeUrl();
   if (existingUrl) {
     onReady(existingUrl);
     return;
@@ -95,14 +103,24 @@ function ensurePanelServer(store, flags, onReady) {
   daemon.unref();
 
   let attempts = 0;
+  let portBusy = false;
+  daemon.once('exit', code => {
+    portBusy = code === PORT_BUSY_EXIT;
+  });
   const timer = setInterval(() => {
-    const url = store.getActiveUrl();
+    const url = activeUrl();
     if (url) {
       clearInterval(timer);
       onReady(url);
       return;
     }
 
+    if (portBusy) {
+      clearInterval(timer);
+      console.error(`Không thể mở AGY Monitor. Cổng ${HOME_PORT} đang được sử dụng.`);
+      process.exitCode = 1;
+      return;
+    }
     attempts += 1;
     if (attempts > SERVER_POLL_MAX_ATTEMPTS) {
       clearInterval(timer);
@@ -131,11 +149,16 @@ function runPanelCli(rawArgs = process.argv.slice(2), env = process.env) {
   if (options.list) {
     console.log(JSON.stringify(store.listRunSummaries()));
   } else if (options.serve) {
-    startPanelServer({
+    const { server } = startPanelServer({
       store,
+      port: options.home ? HOME_PORT : 0,
       catalog: options.home ? require('./lib/thread-catalog.cjs').createThreadCatalog() : null,
       htmlPath: path.join(__dirname, 'panel.html'),
       onReady: (url) => console.log(url),
+    });
+    server.once('error', error => {
+      if (!options.home || error.code !== 'EADDRINUSE') throw error;
+      process.exitCode = PORT_BUSY_EXIT;
     });
   } else if (options.home) {
     ensurePanelServer(store, ['--home'], openHome);

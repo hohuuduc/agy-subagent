@@ -11,10 +11,6 @@ const THREAD_ID = '01a2b5ce-948c-7701-8621-e8a07bf30020';
 const BUILT_LIVE_PATH = path.resolve(
   __dirname,
   '..',
-  'outputs',
-  'AgyLive',
-  'plugins',
-  'agy-live',
   'skills',
   'agy-live',
   'live.cjs'

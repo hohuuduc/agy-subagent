@@ -13,7 +13,7 @@ const {
 /**
  * Starts the localhost-only HTTP server serving the Monitor UI and JSON state.
  */
-function startPanelServer({ store, catalog, htmlPath, onReady, onIdleExit = () => process.exit() }) {
+function startPanelServer({ store, catalog, htmlPath, port = 0, onReady, onIdleExit = () => process.exit() }) {
   const tokenPath = () => '/' + crypto.randomBytes(24).toString('hex') + '/';
   const homePath = tokenPath();
   const rootPath = catalog ? homePath : tokenPath();
@@ -62,7 +62,7 @@ function startPanelServer({ store, catalog, htmlPath, onReady, onIdleExit = () =
     }
   });
 
-  server.listen(0, '127.0.0.1', () => {
+  server.listen(port, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${server.address().port}${rootPath}`;
     store.saveServerConfig(process.pid, url);
     if (onReady) {

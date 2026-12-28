@@ -8,7 +8,7 @@
       "name": "agy-live",
       "source": {
         "source": "local",
-        "path": "./outputs/AgyLive/plugins/agy-live"
+        "path": "./"
       },
       "policy": {
         "installation": "AVAILABLE",

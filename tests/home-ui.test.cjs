@@ -27,7 +27,7 @@ test('Home filters conversations by Vietnamese title, ID and activity as new dat
     { thread: 'def', title: '<script>', active: false, state: 'Hoàn tất', count: 2, updated: 2 },
   ];
   let poll;
-  const source = fs.readFileSync(path.join(__dirname, '../src/agy-live/ui/panel.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../src/ui/panel.js'), 'utf8');
   vm.runInNewContext(source, {
     document: { body: { dataset: { homePath: '/token/' } }, getElementById: get, createElement: node, createDocumentFragment: node },
     fetch: async (url) => ({ ok: url === '/token/state', text: async () => JSON.stringify({ threads }) }),

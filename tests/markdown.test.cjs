@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {
   parseInlineTokens,
   parseMarkdownBlocks,
-} = require('../src/agy-live/ui/markdown.js');
+} = require('../src/ui/markdown.js');
 
 test('parseInlineTokens parses inline code, bold, italic, and links safely', () => {
   const tokens = parseInlineTokens('Check **file** `live.cjs` and *status* in [docs](https://example.com)');
