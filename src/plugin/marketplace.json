@@ -1,7 +1,7 @@
 {
-  "name": "agy-local",
+  "name": "agy-subagent",
   "interface": {
-    "displayName": "AGY Local"
+    "displayName": "AGY Subagent"
   },
   "plugins": [
     {
