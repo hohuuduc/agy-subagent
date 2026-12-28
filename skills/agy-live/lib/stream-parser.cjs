@@ -2,6 +2,7 @@
 
 const {
   TOOL_TARGET_KEYS,
+  MODEL_PATTERN,
   TOOL_STATE_LABELS,
   STDERR_TAIL_LIMIT,
   RESULT_ERROR_TAIL_LIMIT,
@@ -116,6 +117,11 @@ function createStreamTracker(send) {
     }
 
     const result = payload.result || payload.final_result || payload;
+    const model = result.model || result.model_name || payload.model || step?.model;
+    if (typeof model === 'string' && MODEL_PATTERN.test(model) && model !== state.model) {
+      state.model = model;
+      send('model', '', model);
+    }
     if (result.status) {
       state.status = result.status;
     }

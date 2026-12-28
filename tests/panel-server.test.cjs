@@ -47,9 +47,8 @@ test('startPanelServer serves built panel.html and state JSON with CSP headers',
 
     const root = await httpGet(new URL('/', url));
     assert.equal(root.statusCode, 200);
-    const [, prefix] = root.body.match(/data-home-path="([^"]+)"/);
-    assert.notEqual(prefix, new URL(url).pathname);
-    assert.deepEqual(JSON.parse((await httpGet(new URL(prefix + 'state', url))).body), { threads: [] });
+    assert.equal(new URL(url).pathname, '/' + THREAD_ID + '/');
+    assert.deepEqual(JSON.parse((await httpGet(new URL('/state', url))).body), { threads: [] });
     const htmlRes = await httpGet(url);
     assert.equal(htmlRes.statusCode, 200);
     assert.match(htmlRes.headers['content-type'], /text\/html/);
@@ -74,7 +73,7 @@ test('startPanelServer serves built panel.html and state JSON with CSP headers',
   }
 });
 
-test('Home lists summaries and serves only the selected conversation under its token', async () => {
+test('Home lists summaries and serves only the selected conversation at its thread URL', async () => {
   const { createThreadCatalog } = require('../src/agy-live/lib/thread-catalog.cjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-home-'));
   const htmlPath = path.join(root, 'panel.html');
@@ -92,7 +91,8 @@ test('Home lists summaries and serves only the selected conversation under its t
     });
     const home = await httpGet(new URL('/', url));
     assert.equal(home.statusCode, 200);
-    assert.ok(home.body.includes('data-home-path="' + new URL(url).pathname + '"'));
+    assert.equal(new URL(url).pathname, '/');
+    assert.doesNotMatch(home.body, /data-home-path/);
     assert.equal((await httpGet(url)).statusCode, 200);
     assert.match(home.body, /id="threads"/);
     assert.deepEqual(JSON.parse((await httpGet(url + 'state')).body), { threads: [] });
@@ -110,7 +110,7 @@ test('Home lists summaries and serves only the selected conversation under its t
     assert.equal(selected.thread, THREAD_ID);
     assert.deepEqual(selected.runs.map((run) => run.reply), ['Private ' + THREAD_ID]);
     assert.equal((await httpGet(new URL('../', detail))).statusCode, 200);
-    for (const route of ['/state', '/unknown', url + 'missing/', url + other.slice(0, -1) + '2/state']) {
+    for (const route of ['/old-token/state', '/unknown', url + 'missing/', url + other.slice(0, -1) + '2/state']) {
       assert.equal((await httpGet(new URL(route, url))).statusCode, 404);
     }
   } finally {

@@ -7,6 +7,17 @@ const {
   createStreamTracker,
 } = require('../src/agy-live/lib/stream-parser.cjs');
 
+test('stream reports model changes from init through final result', () => {
+  const models = [];
+  const tracker = createStreamTracker((kind, _, value) => {
+    if (kind === 'model') models.push(value);
+  });
+  tracker.handleLine(JSON.stringify({ event: 'init', model: 'first' }));
+  tracker.handleLine(JSON.stringify({ step_update: { model: 'first' } }));
+  tracker.handleLine(JSON.stringify({ result: { model: 'last' } }));
+  assert.deepEqual(models, ['first', 'last']);
+});
+
 test('extractToolTarget picks the first available path or command parameter', () => {
   assert.equal(extractToolTarget({ Path: 'a.txt', FilePath: 'b.txt' }), 'a.txt');
   assert.equal(extractToolTarget({ SearchDirectory: 'src' }), 'src');

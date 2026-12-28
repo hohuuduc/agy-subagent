@@ -4,6 +4,17 @@ const readline = require('node:readline');
 const { parseLiveArgs, formatStartTitle } = require('./lib/cli-args.cjs');
 const { spawnAgy } = require('./lib/agy-client.cjs');
 const { createStreamTracker } = require('./lib/stream-parser.cjs');
+const { MODEL_PATTERN } = require('./lib/constants.cjs');
+
+function configuredModel() {
+  try {
+    const file = require('node:path').join(require('node:os').homedir(), '.gemini', 'antigravity-cli', 'settings.json');
+    const { model } = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+    if (typeof model === 'string' && MODEL_PATTERN.test(model)) return model;
+  } catch {
+    // AGY can run without a user settings file.
+  }
+}
 
 /**
  * Executes a single AGY subagent run, streaming progress to the Monitor panel
@@ -14,6 +25,7 @@ function runLive(argv = process.argv.slice(2)) {
   const panel = require('./panel.cjs');
   const render = panel.begin(options.task, options.mode, options.conversationId, {
     model: options.model,
+    configuredModel: options.model ? undefined : configuredModel(),
     effort: options.effort,
   });
 

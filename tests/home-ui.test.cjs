@@ -29,28 +29,28 @@ test('Home filters conversations by Vietnamese title, ID and activity as new dat
   let poll;
   const source = fs.readFileSync(path.join(__dirname, '../src/ui/panel.js'), 'utf8');
   vm.runInNewContext(source, {
-    document: { body: { dataset: { homePath: '/token/' } }, getElementById: get, createElement: node, createDocumentFragment: node },
-    fetch: async (url) => ({ ok: url === '/token/state', text: async () => JSON.stringify({ threads }) }),
+    document: { getElementById: get, createElement: node, createDocumentFragment: node },
+    fetch: async (url) => ({ ok: url === 'state', text: async () => JSON.stringify({ threads }) }),
     setInterval() {},
     setTimeout(fn) { poll = fn; },
   });
   await new Promise((resolve) => setImmediate(resolve));
   const links = () => get('threads').children.map((item) => item.href);
   assert.equal(get('home').hidden, false);
-  assert.deepEqual(links(), ['/token/abc/', '/token/def/']);
+  assert.deepEqual(links(), ['/abc/', '/def/']);
   get('search').value = 'dieu chinh';
   get('search').input();
-  assert.deepEqual(links(), ['/token/abc/']);
+  assert.deepEqual(links(), ['/abc/']);
   get('search').value = 'DEF';
   get('search').input();
-  assert.deepEqual(links(), ['/token/def/']);
+  assert.deepEqual(links(), ['/def/']);
   get('search').value = '';
   get('active-only').checked = true;
   get('active-only').change();
-  assert.deepEqual(links(), ['/token/abc/']);
+  assert.deepEqual(links(), ['/abc/']);
   threads[1].active = true;
   await poll();
-  assert.deepEqual(links(), ['/token/abc/', '/token/def/']);
+  assert.deepEqual(links(), ['/abc/', '/def/']);
   threads.length = 0;
   await poll();
   assert.equal(get('threads').children[0].className, 'empty-state');

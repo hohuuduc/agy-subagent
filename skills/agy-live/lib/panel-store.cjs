@@ -93,6 +93,8 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
 
     if (meta && meta.model) {
       record.model = meta.model;
+    } else if (meta?.configuredModel) {
+      record.configuredModel = meta.configuredModel;
     }
     if (meta && meta.effort) {
       record.effort = meta.effort;
@@ -101,7 +103,10 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
     let lastFlushTime = 0;
 
     return function report(kind, title, body = '') {
-      if (kind === 'info') {
+      if (kind === 'model') {
+        record.model = body;
+        delete record.configuredModel;
+      } else if (kind === 'info') {
         record.id = body;
         record.state = 'Đang xử lý';
       } else if (kind === 'tool') {

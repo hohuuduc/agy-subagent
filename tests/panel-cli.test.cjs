@@ -83,7 +83,7 @@ test('panel.cjs supports valid --thread without CODEX_THREAD_ID and preserves Co
     assert.equal(fs.existsSync(store.configPath), false);
 
     // Seed an active panel config using current test PID so no server is spawned.
-    const expectedUrl = 'http://127.0.0.1:43210/test-token/';
+    const expectedUrl = 'http://127.0.0.1:43210/' + THREAD_ID + '/';
     store.saveServerConfig(process.pid, expectedUrl);
 
     const urlSeparate = runPanelCli(['--thread', THREAD_ID], {
@@ -152,7 +152,7 @@ test('Home launcher uses one shared server without a chat ID or PowerShell', () 
       const cp = require('node:child_process');
       const { createPanelStore } = require('./src/agy-live/lib/panel-store.cjs');
       const store = createPanelStore('home');
-      const url = 'http://127.0.0.1:8787/' + 'a'.repeat(48) + '/';
+      const url = 'http://127.0.0.1:8787/';
       store.saveServerConfig(process.pid, process.env.TEST_HOME === 'reuse' ? url : url.replace('8787', '54321'));
       Object.defineProperty(process, 'platform', { value: 'win32' });
       cp.spawn = (file, args) => {

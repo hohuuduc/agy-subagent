@@ -5,7 +5,6 @@
   const POLL_IDLE_MS = 1000;
 
   const el = (id) => document.getElementById(id);
-  const homePath = document.body.dataset.homePath || '';
 
   let previousRawState = '';
   let lastState = null;
@@ -50,16 +49,8 @@
   }
 
   function formatModelBadge(run) {
-    if (run.model && run.effort) {
-      return `${run.model} (${run.effort})`;
-    }
-    if (run.model) {
-      return run.model;
-    }
-    if (run.effort) {
-      return `effort: ${run.effort}`;
-    }
-    return '';
+    const model = run.model || (run.configuredModel ? run.configuredModel + ' (mặc định)' : 'Chưa rõ model');
+    return run.effort ? model + ' · ' + run.effort : model;
   }
 
   function getRunOutputText(run) {
@@ -151,14 +142,16 @@
       `run-card${isRunning ? ' is-active' : ''}${run.ok === false ? ' is-error' : ''}`
     );
 
-    // Card header with status, mode, model, duration, and timestamp.
+    // Keep active and failed states visible.
     const header = createNode(card, 'div', '', 'run-header');
     const left = createNode(header, 'div', '', 'run-header-left');
     const right = createNode(header, 'div', '', 'run-header-right');
 
-    const badge = createNode(left, 'span', '', `status-badge ${status.cls}`);
-    createNode(badge, 'span', '', `dot${isRunning ? ' pulse' : ''}`);
-    createNode(badge, 'span', status.label);
+    if (status.cls !== 'ok') {
+      const badge = createNode(left, 'span', '', `status-badge ${status.cls}`);
+      createNode(badge, 'span', '', `dot${isRunning ? ' pulse' : ''}`);
+      createNode(badge, 'span', status.label);
+    }
 
     const modeLabel = run.mode === 'accept-edits' ? 'EDIT' : 'PLAN';
     createNode(
@@ -168,10 +161,7 @@
       `chip mono${run.mode === 'accept-edits' ? ' mode-edit' : ''}`
     );
 
-    const modelText = formatModelBadge(run);
-    if (modelText) {
-      createNode(left, 'span', modelText, 'chip mono');
-    }
+    createNode(left, 'span', formatModelBadge(run), 'run-model');
 
     const tokensText = formatTokens(run.usage);
     if (tokensText) {
@@ -188,15 +178,6 @@
       durationNode.textContent = formatDuration((Date.now() - run.start) / 1000);
     } else {
       durationNode.remove();
-    }
-
-    if (run.start) {
-      createNode(
-        right,
-        'time',
-        new Date(run.start).toLocaleTimeString('vi-VN'),
-        'run-time'
-      );
     }
 
     const body = createNode(card, 'div', '', 'run-body');
@@ -276,9 +257,7 @@
           outputText ? 'Đang stream' : 'Đang chờ phản hồi',
           'output-tag streaming'
         );
-      } else if (run.ok === true) {
-        createNode(outLeft, 'span', 'Đã gửi Agent', 'output-tag delivered');
-      } else {
+      } else if (run.ok !== true) {
         createNode(outLeft, 'span', 'Chưa hoàn tất', 'output-tag failed');
       }
 
@@ -348,24 +327,21 @@
     const results = threads.filter((item) =>
       (!onlyActive || item.active) && normalize(item.title + ' ' + item.thread).includes(query)
     );
-    el('count-pill').hidden = false;
-    el('count-pill').textContent = threads.length + ' hội thoại';
-    el('summary').textContent = results.length + ' hội thoại · Mới nhất trước';
     const list = el('threads');
     const focused = document.activeElement?.dataset.thread;
     const rows = document.createDocumentFragment();
     let restoreFocus;
     for (const item of results) {
       const row = createNode(rows, 'a', '', 'thread-row');
-      row.href = homePath + encodeURIComponent(item.thread) + '/';
+      row.href = '/' + encodeURIComponent(item.thread) + '/';
       row.dataset.thread = item.thread;
       if (focused === item.thread) restoreFocus = row;
       const info = createNode(row, 'div', '', 'thread-info');
       createNode(info, 'strong', item.title || 'Hội thoại AGY', 'thread-title');
       const meta = createNode(info, 'div', '', 'thread-meta');
       createNode(meta, 'span', item.count + ' tác vụ');
-      createNode(meta, 'time', dateFormat.format(item.updated));
       createNode(meta, 'code', item.thread.slice(-8)).title = item.thread;
+      createNode(row, 'time', dateFormat.format(item.updated), 'updated');
       const tone = item.active ? 'live' : item.state === 'Hoàn tất' ? 'done' : 'stopped';
       const status = createNode(row, 'span', '', 'thread-status ' + tone);
       createNode(status, 'span', '', 'dot');
@@ -387,7 +363,7 @@
 
   function renderState(state) {
     if (state.threads) return renderHome();
-    el('back-home').hidden = !state.home;
+    el('back-home').hidden = false;
     el('count-pill').hidden = false;
     const shouldAutoScroll =
       !previousRawState ||
@@ -479,15 +455,12 @@
 
   function setConnectionStatus(online) {
     const statusEl = el('conn-status');
-    const dot = statusEl.querySelector('.dot');
     const label = statusEl.querySelector('.conn-label');
     if (online) {
       statusEl.className = 'conn-pill';
-      dot.className = 'dot';
       label.textContent = 'Trực tuyến';
     } else {
       statusEl.className = 'conn-pill offline';
-      dot.className = 'dot pulse';
       label.textContent = 'Mất kết nối · Đang thử lại';
     }
   }
@@ -495,7 +468,7 @@
   async function pollState() {
     let nextInterval = POLL_IDLE_MS;
     try {
-      const response = await fetch(homePath + 'state', { cache: 'no-store' });
+      const response = await fetch('state', { cache: 'no-store' });
       if (!response.ok) {
         throw new Error('Bad state response');
       }

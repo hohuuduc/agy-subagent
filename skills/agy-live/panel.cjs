@@ -83,7 +83,7 @@ function ensurePanelServer(store, flags, onReady) {
   const home = flags.includes('--home');
   function activeUrl() {
     const url = store.getActiveUrl();
-    return home && !url?.startsWith(HOME_ORIGIN) ? null : url;
+    return home && url !== HOME_ORIGIN ? null : url;
   }
   const existingUrl = activeUrl();
   if (existingUrl) {
@@ -130,10 +130,10 @@ function ensurePanelServer(store, flags, onReady) {
 }
 
 function openHome(url) {
-  if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{48}\/$/.test(url)) {
+  if (url !== HOME_ORIGIN) {
     throw new Error('Invalid Monitor URL');
   }
-  const homeUrl = new URL('/', url).href;
+  const homeUrl = url;
   console.log(homeUrl);
   if (process.platform === 'win32') {
     childProcess.spawn('explorer.exe', [homeUrl], { stdio: 'ignore', windowsHide: true }).unref();
