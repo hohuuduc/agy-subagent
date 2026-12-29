@@ -1597,7 +1597,7 @@ h1 {
 
       const activeKeys = new Set();
       state.runs.forEach((run, index) => {
-        const runKey = `${run.start}-${run.pid || index}`;
+        const runKey = run.runId || `${run.start}-${run.pid || index}`;
         const snapshot = JSON.stringify(run);
         activeKeys.add(runKey);
 
@@ -1659,7 +1659,22 @@ h1 {
     }
   }
 
+  let refreshTimer;
+  let fetching = false;
+  let dirty = false;
+  const events = typeof EventSource === 'function' ? new EventSource('/events') : null;
+  if (events) {
+    events.onmessage = () => pollState();
+    events.onerror = () => pollState();
+  }
+
   async function pollState() {
+    if (fetching) {
+      dirty = true;
+      return;
+    }
+    fetching = true;
+    if (refreshTimer) clearTimeout(refreshTimer);
     let nextInterval = POLL_IDLE_MS;
     try {
       const response = await fetch('state', { cache: 'no-store' });
@@ -1682,7 +1697,10 @@ h1 {
       setConnectionStatus(false);
       nextInterval = POLL_IDLE_MS;
     }
-    setTimeout(pollState, nextInterval);
+    fetching = false;
+    if (events?.readyState === 1) nextInterval = 15000;
+    refreshTimer = setTimeout(pollState, dirty ? 0 : nextInterval);
+    dirty = false;
   }
 
   setInterval(updateLiveTimers, 500);

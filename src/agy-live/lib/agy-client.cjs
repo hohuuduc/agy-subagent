@@ -55,8 +55,12 @@ function spawnAgy(options, env = process.env) {
   const binary = resolveAgyBinary(env);
   const agyArgs = buildAgyArgs(options);
 
-  // Access spawn via the module object so test doubles patching child_process.spawn work seamlessly.
+  const childEnv = { ...env };
+  delete childEnv.AGY_MCP_TOKEN;
+  delete childEnv.CODEX_THREAD_ID;
   return childProcess.spawn(binary, agyArgs, {
+    env: childEnv,
+    cwd: options.cwd,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });

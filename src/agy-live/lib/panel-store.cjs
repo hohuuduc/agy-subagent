@@ -4,21 +4,9 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  THREAD_ID_PATTERN,
   MAX_STORED_RUNS,
   TEXT_FLUSH_THROTTLE_MS,
 } = require('./constants.cjs');
-
-/**
- * Validates and returns the active Codex thread ID.
- */
-function requireThreadId(env = process.env) {
-  const threadId = env.CODEX_THREAD_ID;
-  if (!THREAD_ID_PATTERN.test(threadId || '')) {
-    throw new Error('Missing CODEX_THREAD_ID');
-  }
-  return threadId;
-}
 
 /**
  * Checks whether a process with the given PID is still alive.
@@ -42,12 +30,11 @@ function writeJsonAtomic(filePath, data) {
 }
 
 /**
- * Creates a file-backed store for a single Codex thread's AGY runs and panel config.
+ * Creates a file-backed store for a single Codex thread's AGY runs.
  */
 function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
   const dir = path.join(localAppData, 'AgySubagent', 'threads', thread);
   fs.mkdirSync(dir, { recursive: true });
-  const configPath = path.join(dir, 'panel.json');
 
   function readRuns() {
     return fs
@@ -84,6 +71,8 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
       start,
       pid: process.pid,
       task,
+      runId: meta.runId,
+      cwd: meta.cwd,
       mode,
       id: requestedId,
       state: 'Đang kết nối',
@@ -162,38 +151,17 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
     };
   }
 
-  function getActiveUrl() {
-    try {
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      // Older daemons return 404 at / and cannot serve the new Home entry point.
-      if (config.rootHome === true && isProcessAlive(config.pid)) {
-        return config.url;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
-  function saveServerConfig(pid, url) {
-    writeJsonAtomic(configPath, { pid, url, rootHome: true });
-  }
-
   return {
     thread,
     localAppData,
     dir,
-    configPath,
     readRuns,
     listRunSummaries,
     begin,
-    getActiveUrl,
-    saveServerConfig,
   };
 }
 
 module.exports = {
-  requireThreadId,
   isProcessAlive,
   writeJsonAtomic,
   createPanelStore,

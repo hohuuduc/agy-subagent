@@ -30,51 +30,7 @@ function httpGet(url) {
   });
 }
 
-test('startPanelServer serves built panel.html and state JSON with CSP headers', async () => {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-panel-server-'));
-  const htmlPath = path.join(tempRoot, 'panel.html');
-  buildPanelHtml(UI_SRC_DIR, htmlPath);
-  let handle;
-  try {
-    const store = createPanelStore(THREAD_ID, tempRoot);
-    const url = await new Promise((resolve) => {
-      handle = startPanelServer({
-        store,
-        htmlPath,
-        onReady: resolve,
-      });
-    });
-
-    const root = await httpGet(new URL('/', url));
-    assert.equal(root.statusCode, 200);
-    assert.equal(new URL(url).pathname, '/' + THREAD_ID + '/');
-    assert.deepEqual(JSON.parse((await httpGet(new URL('/state', url))).body), { threads: [] });
-    const htmlRes = await httpGet(url);
-    assert.equal(htmlRes.statusCode, 200);
-    assert.match(htmlRes.headers['content-type'], /text\/html/);
-    assert.match(htmlRes.headers['content-security-policy'], /default-src 'none'/);
-    assert.match(htmlRes.body, /AGY Subagent Monitor/);
-    assert.match(htmlRes.body, /AgyMarkdown/);
-    assert.doesNotMatch(htmlRes.body, /\/\*__PANEL_CSS__\*\//);
-
-    const stateRes = await httpGet(`${url}state`);
-    assert.equal(stateRes.statusCode, 200);
-    assert.match(stateRes.headers['content-type'], /application\/json/);
-    assert.deepEqual(JSON.parse(stateRes.body), { thread: THREAD_ID, runs: [] });
-
-    const missingRes = await httpGet(`${url}unknown`);
-    assert.equal(missingRes.statusCode, 404);
-  } finally {
-    if (handle) {
-      clearInterval(handle.idleTimer);
-      await new Promise((resolve) => handle.server.close(resolve));
-    }
-    fs.rmSync(tempRoot, { recursive: true, force: true });
-  }
-});
-
 test('Home lists summaries and serves only the selected conversation at its thread URL', async () => {
-  const { createThreadCatalog } = require('../src/agy-live/lib/thread-catalog.cjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-home-'));
   const htmlPath = path.join(root, 'panel.html');
   const other = THREAD_ID.slice(0, -1) + '1';
@@ -83,14 +39,15 @@ test('Home lists summaries and serves only the selected conversation at its thre
     buildPanelHtml(UI_SRC_DIR, htmlPath);
     const url = await new Promise((resolve) => {
       handle = startPanelServer({
-        store: createPanelStore('home', root),
-        catalog: createThreadCatalog(root),
+        localAppData: root, port: 0, token: 'a'.repeat(32),
         htmlPath,
         onReady: resolve,
       });
     });
     const home = await httpGet(new URL('/', url));
     assert.equal(home.statusCode, 200);
+    assert.match(home.headers['content-security-policy'], /default-src 'none'/);
+    assert.match(home.body, /AGY Subagent Monitor/);
     assert.equal(new URL(url).pathname, '/');
     assert.doesNotMatch(home.body, /data-home-path/);
     assert.equal((await httpGet(url)).statusCode, 200);
@@ -115,7 +72,6 @@ test('Home lists summaries and serves only the selected conversation at its thre
     }
   } finally {
     if (handle) {
-      clearInterval(handle.idleTimer);
       await new Promise((resolve) => handle.server.close(resolve));
     }
     fs.rmSync(root, { recursive: true, force: true });

@@ -20,10 +20,15 @@ test('builds a standalone plugin in an empty root and supports rebuilding', (t) 
     path.join(rootDir, '.codex-plugin', 'plugin.json'), 'utf8'
   ));
   const skill = path.resolve(rootDir, manifest.skills, 'agy-live');
-  for (const file of ['SKILL.md', 'live.cjs', 'panel.cjs', 'lib/thread-catalog.cjs']) {
+  for (const file of ['SKILL.md', 'panel.html']) {
     assert.ok(fs.existsSync(path.join(skill, file)), file);
   }
   assert.equal(fs.readdirSync(skill).some(file => file.endsWith('.cmd')), false);
+  for (const file of ['live.cjs', 'panel.cjs']) assert.ok(!fs.existsSync(path.join(skill, file)));
+  for (const file of [manifest.mcpServers, 'mcp.json']) {
+    const config = JSON.parse(fs.readFileSync(path.resolve(rootDir, file), 'utf8'));
+    assert.equal(config.mcpServers.agy.url, 'http://127.0.0.1:8787/mcp');
+  }
   const panel = path.join(skill, 'panel.html');
   assert.match(fs.readFileSync(panel, 'utf8'), /id="home"/);
   fs.unlinkSync(panel);

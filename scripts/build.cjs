@@ -11,7 +11,9 @@ const SRC_DIR = path.join(ROOT_DIR, 'src');
  */
 function copyFileEnsureDir(sourcePath, targetPath) {
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-  fs.copyFileSync(sourcePath, targetPath);
+  if (!fs.existsSync(targetPath) || !fs.readFileSync(sourcePath).equals(fs.readFileSync(targetPath))) {
+    fs.copyFileSync(sourcePath, targetPath);
+  }
 }
 
 /**
@@ -42,7 +44,20 @@ function buildOutputs({ rootDir = ROOT_DIR, srcDir = SRC_DIR } = {}) {
     path.join(srcDir, 'plugin', 'plugin.json'),
     path.join(rootDir, '.codex-plugin', 'plugin.json')
   );
-  fs.cpSync(path.join(srcDir, 'agy-live'), skillDir, { recursive: true });
+  copyFileEnsureDir(path.join(srcDir, 'agy-live', 'SKILL.md'), path.join(skillDir, 'SKILL.md'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(srcDir, 'plugin', 'plugin.json'), 'utf8'));
+  const { name, version, description, author } = manifest;
+  const write = (file, content) => fs.writeFileSync(path.join(rootDir, file), JSON.stringify(content, null, 2) + '\n');
+  write('plugin.json', {
+    $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+    name, version, description, author, extensions: { 'com.openai': { interface: manifest.interface } }
+  });
+  const url = 'http://127.0.0.1:8787/mcp';
+  write('mcp.json', {
+    $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
+    mcpServers: { agy: { type: 'streamable-http', url } }
+  });
+  write('.mcp.json', { mcpServers: { agy: { type: 'http', url } } });
   buildPanelHtml(path.join(srcDir, 'ui'), path.join(skillDir, 'panel.html'));
 }
 

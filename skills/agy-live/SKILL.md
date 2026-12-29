@@ -1,13 +1,13 @@
 ---
 name: agy-live
-description: Giao việc cho AGY Subagent và tiếp tục phiên qua CLI trong Codex trên Windows.
+description: Dùng khi người dùng muốn giao việc cho AGY Subagent, tiếp tục phiên, xem trạng thái hoặc hủy tác vụ qua MCP trên Windows.
 ---
-Agent chỉ dùng CLI. Không khởi động máy chủ Monitor, mở giao diện, đọc nhật ký hoặc chụp màn hình. Người dùng tự bật Monitor.
 
-Chạy Node ngoài sandbox từ thư mục dự án. Dùng đường dẫn tuyệt đối tới các script cạnh SKILL.md.
+Dùng các công cụ MCP của AGY. Lấy thread từ CODEX_THREAD_ID của hội thoại hiện tại và cwd là đường dẫn tuyệt đối của dự án đang mở. Nếu cần, đọc hai giá trị bằng PowerShell với $env:CODEX_THREAD_ID và (Get-Location).Path. Không dùng ID của hội thoại khác.
 
-1. Giao việc bằng `node live.cjs [--resume ID] [--edit] [--timeout giây] [--model tên] [--effort low|medium|high] "nhiệm vụ"`. Chỉ dùng `--edit` khi được phép sửa. Bỏ qua `--model` và `--effort` để dùng thiết lập mặc định của AGY.
-2. Mở phiên mới cho việc độc lập. Với việc nối tiếp, tra ID phiên AGY trong cuộc trò chuyện hiện tại bằng `node panel.cjs --list`, rồi dùng `--resume ID`. Đây là cách duy nhất agent được chạy panel.cjs. Tiến trình vẫn được lưu khi Monitor tắt.
-3. Giao đúng phạm vi, yêu cầu kết quả ngắn gọn. Không gửi bí mật hoặc giao trùng. Chờ tiến trình kết thúc. stdout chứa câu trả lời cuối. Mã thoát khác 0 là thất bại. Kiểm chứng kết quả và báo ngắn gọn.
+- Gọi agy_run với thread, cwd và task cho nhiệm vụ mới. Chỉ dùng edit=true khi người dùng cho phép sửa tệp. Có thể truyền model, effort hoặc timeout tính bằng giây.
+- Gọi agy_list với thread để tìm conversationId. Gọi agy_resume với thread, cwd, conversationId và task cho việc nối tiếp.
+- Lưu runId trả về. Gọi agy_status với thread và runId mỗi vài giây cho đến khi running=false. Kiểm tra ok, answer và error. Không giao trùng khi mất kết nối.
+- Gọi agy_cancel với thread và runId khi cần dừng tác vụ.
 
-Người dùng tự chạy `node panel.cjs --home` trong thư mục chứa `SKILL.md` rồi chọn hội thoại trên trang chủ. Khi được hỏi, agent chỉ cung cấp lệnh này. Tiến trình vẫn được lưu khi Monitor tắt.
+Không gửi bí mật. Kiểm chứng kết quả, báo ngắn gọn. Monitor ở http://127.0.0.1:8787/. Không chạy thêm máy chủ theo từng hội thoại.
