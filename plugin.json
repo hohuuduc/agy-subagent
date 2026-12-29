@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "agy-live",
+  "version": "2.0.0",
+  "description": "Codex điều phối AGY như một subagent. Codex giao nhiệm vụ, xác định phạm vi chỉnh sửa, theo dõi tiến độ, kiểm tra kết quả và giao việc tiếp trong cùng phiên.",
+  "author": {
+    "name": "Ho Huu Duc"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AGY Subagent",
+        "shortDescription": "Điều phối AGY qua MCP",
+        "longDescription": "Theo dõi và điều phối AGY qua MCP trên Windows.",
+        "developerName": "Ho Huu Duc",
+        "category": "Developer Tools",
+        "capabilities": [
+          "subagent"
+        ],
+        "defaultPrompt": [
+          "Giao cho AGY rà soát các thay đổi hiện tại. Hãy kiểm chứng từng lỗi AGY báo.",
+          "Tiếp tục phiên AGY vừa rồi và yêu cầu AGY kiểm tra lại phần còn thiếu.",
+          "Giao cho AGY phân tích cấu trúc dự án và đề xuất kế hoạch sửa, chưa chỉnh sửa tệp."
+        ]
+      }
+    }
+  }
+}
