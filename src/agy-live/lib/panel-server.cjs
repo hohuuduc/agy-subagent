@@ -83,7 +83,22 @@ function startPanelServer({ localAppData = process.env.LOCALAPPDATA, htmlPath, t
         }
         const body = await readBody(req);
         if (route === '/mcp') return await handleMcp(req, res, body, jobs);
-        return json(res, 200, jobs.invoke('agy_' + route.slice(5), body));
+        const controller = new AbortController();
+        res.once('close', () => controller.abort());
+        const result = await jobs.invoke('agy_' + route.slice(5), body, { signal: controller.signal });
+        if (res.headersSent || res.destroyed) return;
+        return json(res, 200, result);
+      }
+      if (req.method === 'DELETE') {
+        const delMatch = /^\/([^/]+)\/$/.exec(route);
+        const thread = delMatch && UUID_PATTERN.test(delMatch[1]) ? delMatch[1].toLowerCase() : null;
+        if (!thread) return json(res, 404, { error: 'Not found' });
+        if (jobs.hasActive(thread)) {
+          return json(res, 409, { error: 'Không thể xóa hội thoại đang có tác vụ chạy' });
+        }
+        if (!catalog.remove(thread)) return json(res, 404, { error: 'Not found' });
+        notify(thread);
+        return json(res, 200, { deleted: true, thread });
       }
       if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
       if (route === '/events') {

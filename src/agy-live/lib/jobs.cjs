@@ -20,11 +20,17 @@ const taskOptions = {
   effort: z.enum(['low', 'medium', 'high']).optional(),
 };
 const lookup = z.strictObject({ thread: uuid, runId: uuid });
+const statusOptions = z.strictObject({
+  thread: uuid,
+  runId: uuid,
+  extend: z.number().int().min(1).max(999999).optional().describe('Extend soft timeout by N seconds from now while still running'),
+  wait: z.number().int().min(1).max(60).optional().describe('Wait up to N seconds for completion or soft timeout before returning'),
+});
 const tools = {
-  agy_run: ['Start a new AGY task asynchronously. Poll agy_status for the answer.', z.strictObject(taskOptions)],
-  agy_resume: ['Continue an AGY conversation in the same thread and project.', z.strictObject({ ...taskOptions, conversationId: uuid })],
+  agy_run: ['Start a new AGY task asynchronously. Optional timeout is a soft deadline in seconds; poll or wait via agy_status.', z.strictObject(taskOptions)],
+  agy_resume: ['Continue an AGY conversation in the same thread and project. Optional timeout is a soft deadline in seconds.', z.strictObject({ ...taskOptions, conversationId: uuid })],
   agy_list: ['List recent AGY runs in one Codex thread.', z.strictObject({ thread: uuid })],
-  agy_status: ['Get state, conversation ID, answer and error for one run.', lookup],
+  agy_status: ['Get state, conversation ID, answer, error and soft-timeout status. Pass wait to block briefly and extend to register more wait time.', statusOptions],
   agy_cancel: ['Stop an active AGY run.', lookup],
 };
 
@@ -32,8 +38,55 @@ function problem(message, status = 400) {
   throw Object.assign(new Error(message), { status });
 }
 
-function createJobs({ localAppData, catalog, notify, spawn = spawnAgy }) {
+function createJobs({ localAppData, catalog, notify, spawn = spawnAgy, now = Date.now }) {
   const active = new Map();
+
+  function clearDeadlineTimer(job) {
+    if (job.deadlineTimer) {
+      clearTimeout(job.deadlineTimer);
+      job.deadlineTimer = null;
+    }
+  }
+
+  function wakeWaiters(job) {
+    for (const wake of job.waiters) wake();
+    job.waiters.clear();
+  }
+
+  function scheduleDeadline(job) {
+    clearDeadlineTimer(job);
+    if (job.deadlineAt === null) return;
+    const delay = Math.max(0, job.deadlineAt - now());
+    job.deadlineTimer = setTimeout(() => {
+      job.deadlineTimer = null;
+      if (!active.has(job.runId)) return;
+      job.send('timeout', 'Quá thời gian chờ (vẫn đang chạy)');
+      wakeWaiters(job);
+    }, delay);
+    job.deadlineTimer.unref?.();
+  }
+
+  function waitForUpdate(job, waitSeconds, signal) {
+    let maxMs = waitSeconds * 1000;
+    if (job.deadlineAt !== null) {
+      const remainingMs = job.deadlineAt - now();
+      if (remainingMs <= 0) return Promise.resolve();
+      maxMs = Math.min(maxMs, remainingMs);
+    }
+    if (signal?.aborted) return Promise.resolve();
+    return new Promise(resolve => {
+      const done = () => {
+        clearTimeout(waitTimer);
+        job.waiters.delete(done);
+        signal?.removeEventListener('abort', done);
+        resolve();
+      };
+      const waitTimer = setTimeout(done, maxMs);
+      waitTimer.unref?.();
+      job.waiters.add(done);
+      signal?.addEventListener('abort', done, { once: true });
+    });
+  }
 
   function start(input) {
     const { task, thread, edit, conversationId, model, effort, timeout } = input;
@@ -59,8 +112,18 @@ function createJobs({ localAppData, catalog, notify, spawn = spawnAgy }) {
     }
     const runId = randomUUID();
     const mode = edit ? EDIT_MODE : DEFAULT_MODE;
+    const deadlineAt = typeof timeout === 'number' ? now() + timeout * 1000 : null;
     const report = store.begin(task, mode, conversationId, { runId, cwd, model, effort });
-    const job = { thread, conversationId, cancelled: false };
+    const job = {
+      runId,
+      thread,
+      conversationId,
+      cancelled: false,
+      deadlineAt,
+      deadlineTimer: null,
+      waiters: new Set(),
+      send: null,
+    };
     function send(kind, title, body) {
       if (kind === 'info') job.conversationId = body;
       if (kind === 'start') report(kind, title, body);
@@ -70,15 +133,18 @@ function createJobs({ localAppData, catalog, notify, spawn = spawnAgy }) {
       }
       notify(thread);
     }
+    job.send = send;
     send('start', 'Đang kết nối', task);
     const tracker = createStreamTracker(send);
     try {
-      job.child = spawn({ cwd, mode, task, conversationId, model, effort, timeout });
+      // Do not forward timeout to --print-timeout so the process stays alive past soft timeout.
+      job.child = spawn({ cwd, mode, task, conversationId, model, effort });
     } catch (err) {
       send('error', 'Chưa hoàn tất', { error: err.message });
       problem('Không thể khởi động AGY', 503);
     }
     active.set(runId, job);
+    scheduleDeadline(job);
     const child = job.child;
     const lines = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
     lines.on('line', line => {
@@ -89,18 +155,20 @@ function createJobs({ localAppData, catalog, notify, spawn = spawnAgy }) {
     child.on('error', err => tracker.recordProcessError(err.message));
     child.once('close', code => {
       lines.close();
+      clearDeadlineTimer(job);
       active.delete(runId);
       if (job.cancelled) send('error', 'Đã hủy', { error: 'Đã hủy' });
       else tracker.finalize(code);
+      wakeWaiters(job);
     });
-    return { thread, runId, conversationId };
+    return { thread, runId, conversationId, ...(deadlineAt !== null ? { deadlineAt } : {}) };
   }
 
-  function invoke(name, args) {
+  async function invoke(name, args, { signal } = {}) {
     if (!Object.hasOwn(tools, name)) problem('Không tìm thấy công cụ', 404);
     const parsed = tools[name][1].safeParse(args);
     if (!parsed.success) problem('Tham số không hợp lệ');
-    const { thread, runId } = parsed.data;
+    const { thread, runId, extend, wait } = parsed.data;
     if (name === 'agy_run' || name === 'agy_resume') return start(parsed.data);
     if (name === 'agy_cancel') {
       const job = active.get(runId);
@@ -109,21 +177,59 @@ function createJobs({ localAppData, catalog, notify, spawn = spawnAgy }) {
       job.cancelled = true;
       return { thread, runId, cancelling: true };
     }
-    const store = catalog.open(thread);
     if (name === 'agy_list') {
+      const store = catalog.open(thread);
       return { thread, runs: (store?.readRuns() ?? []).map(({ runId, id, start, state, end }) =>
         ({ runId, conversationId: id, start, state, end })) };
     }
+    const activeJob = active.get(runId);
+    if (activeJob && activeJob.thread === thread) {
+      if (typeof extend === 'number') {
+        activeJob.deadlineAt = now() + extend * 1000;
+        scheduleDeadline(activeJob);
+        activeJob.send('extend', 'Đang xử lý');
+      }
+      if (typeof wait === 'number') {
+        await waitForUpdate(activeJob, wait, signal);
+      }
+    }
+    const store = catalog.open(thread);
     const run = store?.readRuns().find(r => r.runId === runId);
     if (!run) problem('Không tìm thấy tác vụ', 404);
-    return { thread, runId, conversationId: run.id, state: run.state, running: active.has(runId),
-      ok: run.ok, answer: run.reply, error: run.error };
+    const liveJob = active.get(runId);
+    const running = Boolean(liveJob && liveJob.thread === thread);
+    const hasDeadline = running && liveJob.deadlineAt !== null;
+    const remainingMs = hasDeadline ? liveJob.deadlineAt - now() : 0;
+    const timedOut = hasDeadline && remainingMs <= 0;
+    return {
+      thread,
+      runId,
+      conversationId: run.id,
+      state: run.state,
+      running,
+      timedOut,
+      ...(hasDeadline ? { remainingSeconds: Math.max(0, Math.ceil(remainingMs / 1000)), deadlineAt: liveJob.deadlineAt } : {}),
+      ok: run.ok,
+      answer: run.reply,
+      error: run.error,
+    };
+  }
+
+  function hasActive(thread) {
+    for (const job of active.values()) {
+      if (job.thread === thread) return true;
+    }
+    return false;
   }
 
   function stop() {
-    for (const job of active.values()) job.child.kill();
+    for (const job of active.values()) {
+      clearDeadlineTimer(job);
+      wakeWaiters(job);
+      job.child.kill();
+    }
   }
-  return { invoke, stop };
+  return { invoke, hasActive, stop };
 }
 
 module.exports = { createJobs, tools };

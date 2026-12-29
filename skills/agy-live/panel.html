@@ -746,7 +746,7 @@ h1 {
 }
 .columns, .thread-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 155px 120px 16px;
+  grid-template-columns: minmax(0, 1fr) 155px 120px 16px 56px;
   align-items: center;
   gap: 24px;
   padding: 20px 12px;
@@ -761,8 +761,31 @@ h1 {
   text-transform: uppercase;
   letter-spacing: .09em;
 }
-.thread-row { color: inherit; text-decoration: none; }
-.thread-row:hover, .thread-row:focus-visible { background: var(--surface-subtle); }
+.thread-row {
+  padding: 0 12px;
+}
+.thread-link {
+  grid-column: 1 / 5;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 20px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.thread-row:hover, .thread-row:focus-within { background: var(--surface-subtle); }
+.thread-delete {
+  justify-self: end;
+}
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--err-soft);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .thread-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -783,7 +806,7 @@ h1 {
 .thread-status { gap: 8px; font-weight: 500; }
 .thread-status.done { color: var(--ok); }
 .thread-status.stopped { color: var(--warn); }
-.thread-status.live, .thread-row:hover .thread-title { color: var(--accent); }
+.thread-status.live, .thread-link:hover .thread-title { color: var(--accent); }
 .thread-arrow { color: var(--text-muted); font-size: 22px; }
 
 @media (max-width: 720px) {
@@ -792,7 +815,8 @@ h1 {
   .home-tools { width: 100%; gap: 10px 16px; }
   .search-box { flex: 1 1 210px; }
   #threads { border-top: 1px solid var(--border-strong); }
-  .thread-row { grid-template-columns: 1fr auto; gap: 10px; padding: 16px 2px; }
+  .thread-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 12px 2px; }
+  .thread-link { grid-column: 1 / 2; grid-template-columns: 1fr auto; gap: 8px; padding: 4px 0; }
   .thread-info { grid-column: 1 / -1; min-width: 0; }
   .thread-title { font-size: 15px; }
   .updated, .thread-status { font-size: 12px; }
@@ -1512,6 +1536,38 @@ h1 {
     return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
   }
 
+  async function deleteThread(threadId, button) {
+    if (typeof confirm === 'function' && !confirm('Xóa toàn bộ lịch sử hội thoại này?')) {
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'Đang xóa...';
+    try {
+      const response = await fetch('/' + encodeURIComponent(threadId) + '/', {
+        method: 'DELETE',
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        let message = 'Không thể xóa hội thoại';
+        try {
+          const data = await response.json();
+          if (data && data.error) message = data.error;
+        } catch {
+          // Keep default error message.
+        }
+        throw new Error(message);
+      }
+      previousRawState = '';
+      await pollState();
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = 'Xóa';
+      if (typeof alert === 'function') {
+        alert(err && err.message ? err.message : 'Không thể xóa hội thoại');
+      }
+    }
+  }
+
   function renderHome() {
     const { threads } = lastState;
     document.title = 'Hội thoại · AGY Subagent Monitor';
@@ -1522,25 +1578,37 @@ h1 {
       (!onlyActive || item.active) && normalize(item.title + ' ' + item.thread).includes(query)
     );
     const list = el('threads');
-    const focused = document.activeElement?.dataset.thread;
+    const focused = document.activeElement?.dataset?.thread;
     const rows = document.createDocumentFragment();
     let restoreFocus;
     for (const item of results) {
-      const row = createNode(rows, 'a', '', 'thread-row');
-      row.href = '/' + encodeURIComponent(item.thread) + '/';
+      const row = createNode(rows, 'div', '', 'thread-row');
       row.dataset.thread = item.thread;
-      if (focused === item.thread) restoreFocus = row;
-      const info = createNode(row, 'div', '', 'thread-info');
+      const link = createNode(row, 'a', '', 'thread-link');
+      link.href = '/' + encodeURIComponent(item.thread) + '/';
+      link.dataset.thread = item.thread;
+      if (focused === item.thread) restoreFocus = link;
+      const info = createNode(link, 'div', '', 'thread-info');
       createNode(info, 'strong', item.title || 'Hội thoại AGY', 'thread-title');
       const meta = createNode(info, 'div', '', 'thread-meta');
       createNode(meta, 'span', item.count + ' tác vụ');
       createNode(meta, 'code', item.thread.slice(-8)).title = item.thread;
-      createNode(row, 'time', dateFormat.format(item.updated), 'updated');
+      createNode(link, 'time', dateFormat.format(item.updated), 'updated');
       const tone = item.active ? 'live' : item.state === 'Hoàn tất' ? 'done' : 'stopped';
-      const status = createNode(row, 'span', '', 'thread-status ' + tone);
+      const status = createNode(link, 'span', '', 'thread-status ' + tone);
       createNode(status, 'span', '', 'dot');
       createNode(status, 'span', item.state);
-      createNode(row, 'span', '›', 'thread-arrow').setAttribute('aria-hidden', 'true');
+      createNode(link, 'span', '›', 'thread-arrow').setAttribute('aria-hidden', 'true');
+      const delBtn = createNode(row, 'button', 'Xóa', 'btn btn-danger thread-delete');
+      delBtn.type = 'button';
+      delBtn.dataset.deleteThread = item.thread;
+      delBtn.setAttribute('aria-label', 'Xóa hội thoại ' + (item.title || item.thread));
+      if (item.active) {
+        delBtn.disabled = true;
+        delBtn.title = 'Không thể xóa khi đang có tác vụ chạy';
+      } else {
+        delBtn.onclick = () => deleteThread(item.thread, delBtn);
+      }
     }
     if (!results.length) {
       const empty = createNode(rows, 'div', '', 'empty-state');
