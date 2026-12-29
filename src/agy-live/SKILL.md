@@ -9,5 +9,6 @@ Dùng các công cụ MCP của AGY. Lấy thread từ CODEX_THREAD_ID của h�
 - Gọi agy_list với thread để tìm conversationId. Gọi agy_resume với thread, cwd, conversationId và task cho việc nối tiếp.
 - Lưu runId trả về. Gọi agy_status với thread và runId mỗi vài giây cho đến khi running=false. Kiểm tra ok, answer và error. Không giao trùng khi mất kết nối.
 - Gọi agy_cancel với thread và runId khi cần dừng tác vụ.
+- Nếu gọi MCP bị lỗi kết nối tới 127.0.0.1:8787 (máy chủ chưa chạy), chạy `powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\AgySubagent\start.ps1"` để khởi động lại, rồi kiểm tra `agy_list` trước khi thử lại (tránh giao trùng tác vụ).
 
 Không gửi bí mật. Kiểm chứng kết quả, báo ngắn gọn. Monitor ở http://127.0.0.1:8787/. Không chạy thêm máy chủ theo từng hội thoại.

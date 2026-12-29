@@ -13,6 +13,14 @@ $existing = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
 if ($existing -and $existing.Actions.Arguments -ne $action.Arguments) { throw 'Task name in use' }
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Local AGY MCP, API and Monitor at 127.0.0.1:8787' -Force | Out-Null
 Start-ScheduledTask -TaskName $name
-Start-Sleep -Seconds 3
+$health = $null
+for ($i = 0; $i -lt 12; $i++) {
+    Start-Sleep -Milliseconds 500
+    try {
+        $health = Invoke-RestMethod -Uri 'http://127.0.0.1:8787/health'
+        break
+    } catch {}
+}
+if (!$health) { throw 'AGY server did not become ready on 127.0.0.1:8787' }
 Get-ScheduledTask -TaskName $name | Select-Object TaskName, State
-Invoke-RestMethod -Uri 'http://127.0.0.1:8787/health'
+$health
