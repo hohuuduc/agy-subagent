@@ -11,19 +11,23 @@ Máy chủ MCP cục bộ, HTTP API và Monitor UI tại `http://127.0.0.1:8787/
 
 ## Cài đặt
 
-Chạy lần lượt từ thư mục gốc dự án bằng PowerShell:
+Chạy từ thư mục gốc dự án bằng PowerShell:
 
 ```powershell
 .\scripts\install.ps1
-.\scripts\startup.ps1
 ```
 
-- `scripts/install.ps1`: build plugin, cài runtime vào `%LOCALAPPDATA%\AgySubagent\runtime`, tạo token cục bộ tại `%LOCALAPPDATA%\AgySubagent\token` và biến môi trường người dùng `AGY_MCP_TOKEN`, đăng ký marketplace `agy-subagent`, cài plugin `agy-live@agy-subagent` và đăng ký MCP server `agy` tại `http://127.0.0.1:8787/mcp`.
-- `scripts/startup.ps1`: tạo Scheduled Task `AGY Subagent 8787` tự khởi động khi đăng nhập Windows, khởi chạy ngay và kiểm tra `http://127.0.0.1:8787/health`.
+Lệnh này sẽ tự động:
+- Build plugin, cài runtime vào `%LOCALAPPDATA%\AgySubagent\runtime` và chép `start.ps1` vào `%LOCALAPPDATA%\AgySubagent\start.ps1`.
+- Tạo token cục bộ tại `%LOCALAPPDATA%\AgySubagent\token` và biến môi trường người dùng `AGY_MCP_TOKEN`.
+- Đăng ký marketplace `agy-subagent`, cài plugin `agy-live@agy-subagent` và đăng ký MCP server `agy` tại `http://127.0.0.1:8787/mcp`.
+- Chạy `scripts/start.ps1` để tạo Scheduled Task `AGY Subagent 8787` (tự khởi động khi đăng nhập Windows), khởi chạy máy chủ ngay và kiểm tra `http://127.0.0.1:8787/health`.
 
 Sau khi cài xong:
 1. Khởi động lại Codex để nhận đủ 5 MCP tool: `agy_run`, `agy_resume`, `agy_list`, `agy_status`, `agy_cancel`.
 2. Mở Monitor tại http://127.0.0.1:8787/.
+
+Nếu máy chủ bị dừng giữa chừng, chạy lại `.\scripts\start.ps1` (hoặc `& "$env:LOCALAPPDATA\AgySubagent\start.ps1"`). Skill `agy-live` cũng hướng dẫn agent tự chạy lại `start.ps1` khi gặp lỗi kết nối.
 
 ## Gỡ cài đặt
 
@@ -43,7 +47,7 @@ codex plugin marketplace remove agy-subagent
 Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'AgySubagent') -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
-Nếu muốn giữ lại lịch sử phiên, chỉ xóa `runtime`, `marketplace` và `token` bên trong `%LOCALAPPDATA%\AgySubagent` thay vì xóa cả thư mục (lịch sử nằm ở `threads/`). Sau đó khởi động lại Codex.
+Nếu muốn giữ lại lịch sử phiên, chỉ xóa `runtime`, `marketplace`, `token` và `start.ps1` bên trong `%LOCALAPPDATA%\AgySubagent` thay vì xóa cả thư mục (lịch sử nằm ở `threads/`). Sau đó khởi động lại Codex.
 
 ## Phát triển
 

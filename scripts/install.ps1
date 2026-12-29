@@ -32,6 +32,7 @@ foreach ($folder in @($base, $runtime, $market)) {
 foreach ($name in @('src', 'skills', 'package.json', 'package-lock.json')) {
     Copy-Item -LiteralPath (Join-Path $root $name) -Destination $runtime -Recurse -Force
 }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start.ps1') -Destination (Join-Path $base 'start.ps1') -Force
 Push-Location $runtime
 try {
     & npm.cmd ci --omit=dev --ignore-scripts --no-fund --no-audit
@@ -63,4 +64,5 @@ try {
     throw
 }
 Invoke-CodexSetup mcp add agy --url $endpoint --bearer-token-env-var AGY_MCP_TOKEN
-Write-Output 'Installed AGY. Run scripts/startup.ps1 to enable logon startup.'
+& (Join-Path $PSScriptRoot 'start.ps1')
+Write-Output 'Installed and started AGY at http://127.0.0.1:8787/.'
