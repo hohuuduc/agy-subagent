@@ -70,6 +70,13 @@ test('Home lists summaries and serves only the selected conversation at its thre
     for (const route of ['/old-token/state', '/unknown', url + 'missing/', url + other.slice(0, -1) + '2/state']) {
       assert.equal((await httpGet(new URL(route, url))).statusCode, 404);
     }
+    const delRes = await fetch(url + other + '/', { method: 'DELETE' });
+    assert.equal(delRes.status, 200);
+    assert.deepEqual(await delRes.json(), { deleted: true, thread: other });
+    const afterDelete = JSON.parse((await httpGet(url + 'state')).body);
+    assert.deepEqual(afterDelete.threads.map((item) => item.thread), [THREAD_ID]);
+    assert.equal((await fetch(url + other + '/', { method: 'DELETE' })).status, 404);
+    assert.equal((await fetch(url + 'not-a-uuid/', { method: 'DELETE' })).status, 404);
   } finally {
     if (handle) {
       await new Promise((resolve) => handle.server.close(resolve));

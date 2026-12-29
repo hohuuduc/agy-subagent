@@ -739,7 +739,7 @@ h1 {
 }
 .columns, .thread-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 155px 120px 16px;
+  grid-template-columns: minmax(0, 1fr) 155px 120px 16px 56px;
   align-items: center;
   gap: 24px;
   padding: 20px 12px;
@@ -754,8 +754,31 @@ h1 {
   text-transform: uppercase;
   letter-spacing: .09em;
 }
-.thread-row { color: inherit; text-decoration: none; }
-.thread-row:hover, .thread-row:focus-visible { background: var(--surface-subtle); }
+.thread-row {
+  padding: 0 12px;
+}
+.thread-link {
+  grid-column: 1 / 5;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 20px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.thread-row:hover, .thread-row:focus-within { background: var(--surface-subtle); }
+.thread-delete {
+  justify-self: end;
+}
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--err-soft);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .thread-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -776,7 +799,7 @@ h1 {
 .thread-status { gap: 8px; font-weight: 500; }
 .thread-status.done { color: var(--ok); }
 .thread-status.stopped { color: var(--warn); }
-.thread-status.live, .thread-row:hover .thread-title { color: var(--accent); }
+.thread-status.live, .thread-link:hover .thread-title { color: var(--accent); }
 .thread-arrow { color: var(--text-muted); font-size: 22px; }
 
 @media (max-width: 720px) {
@@ -785,7 +808,8 @@ h1 {
   .home-tools { width: 100%; gap: 10px 16px; }
   .search-box { flex: 1 1 210px; }
   #threads { border-top: 1px solid var(--border-strong); }
-  .thread-row { grid-template-columns: 1fr auto; gap: 10px; padding: 16px 2px; }
+  .thread-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 12px 2px; }
+  .thread-link { grid-column: 1 / 2; grid-template-columns: 1fr auto; gap: 8px; padding: 4px 0; }
   .thread-info { grid-column: 1 / -1; min-width: 0; }
   .thread-title { font-size: 15px; }
   .updated, .thread-status { font-size: 12px; }

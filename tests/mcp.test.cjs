@@ -106,3 +106,58 @@ test('rejects invalid origins, missing tokens, traversal, extra options and cros
   assert.equal(result.ok, false);
   assert.equal(result.error, 'AGY missing');
 });
+
+test('soft timeout keeps process alive and agy_status supports extend and wait', async t => {
+  const { root, headers, children, url, post } = await fixture(t);
+  const client = new Client({ name: 'test-timeout', version: '1' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(url + '/mcp'), { requestInit: { headers } }));
+  t.after(() => client.close());
+  const call = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.ok(!result.isError, JSON.stringify(result.content));
+    return result.structuredContent;
+  };
+  const thread = randomUUID();
+  const conversationId = randomUUID();
+  let killed = false;
+  const started = await call('agy_run', { thread, cwd: root, task: 'Long task', timeout: 1 });
+  const child = children[0];
+  const origKill = child.kill.bind(child);
+  child.kill = () => { killed = true; return origKill(); };
+  assert.equal(child.options.timeout, undefined);
+  assert.equal(typeof started.deadlineAt, 'number');
+  child.line({ event: 'init', conversation_id: conversationId });
+
+  const timedOutStatus = await call('agy_status', { thread, runId: started.runId, wait: 5 });
+  assert.equal(timedOutStatus.running, true);
+  assert.equal(timedOutStatus.timedOut, true);
+  assert.equal(timedOutStatus.remainingSeconds, 0);
+  assert.equal(timedOutStatus.state, 'Quá thời gian chờ (vẫn đang chạy)');
+  assert.equal(killed, false);
+
+  const immediateStatus = await call('agy_status', { thread, runId: started.runId, wait: 5 });
+  assert.equal(immediateStatus.timedOut, true);
+  assert.equal(immediateStatus.running, true);
+  assert.equal((await fetch(url + '/' + thread + '/', { method: 'DELETE' })).status, 409);
+
+  const extended = await call('agy_status', { thread, runId: started.runId, extend: 10 });
+  assert.equal(extended.running, true);
+  assert.equal(extended.timedOut, false);
+  assert.ok(extended.remainingSeconds >= 1 && extended.remainingSeconds <= 10);
+
+  const waitPromise = call('agy_status', { thread, runId: started.runId, wait: 5 });
+  setTimeout(() => {
+    child.line({ result: { status: 'SUCCESS', response: 'DONE AFTER EXTEND' } });
+    child.emit('close', 0);
+  }, 50);
+  const finished = await waitPromise;
+  assert.equal(finished.running, false);
+  assert.equal(finished.timedOut, false);
+  assert.equal(finished.ok, true);
+  assert.equal(finished.answer, 'DONE AFTER EXTEND');
+  assert.equal(killed, false);
+
+  for (const bad of [{ extend: 0 }, { extend: -5 }, { wait: 0 }, { wait: 61 }]) {
+    assert.equal((await post('/api/status', { thread, runId: started.runId, ...bad })).status, 400);
+  }
+});

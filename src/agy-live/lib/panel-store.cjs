@@ -104,6 +104,8 @@ function createPanelStore(thread, localAppData = process.env.LOCALAPPDATA) {
       } else if (kind === 'text' || kind === 'replace') {
         record.reply = kind === 'text' ? record.reply + body : body;
         record.state = 'Đang trả lời';
+      } else if (kind === 'timeout' || kind === 'extend') {
+        record.state = title;
       } else if (kind === 'done' || kind === 'error') {
         record.state = title;
         record.end = Date.now();

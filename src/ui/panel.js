@@ -318,6 +318,38 @@
     return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
   }
 
+  async function deleteThread(threadId, button) {
+    if (typeof confirm === 'function' && !confirm('Xóa toàn bộ lịch sử hội thoại này?')) {
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'Đang xóa...';
+    try {
+      const response = await fetch('/' + encodeURIComponent(threadId) + '/', {
+        method: 'DELETE',
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        let message = 'Không thể xóa hội thoại';
+        try {
+          const data = await response.json();
+          if (data && data.error) message = data.error;
+        } catch {
+          // Keep default error message.
+        }
+        throw new Error(message);
+      }
+      previousRawState = '';
+      await pollState();
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = 'Xóa';
+      if (typeof alert === 'function') {
+        alert(err && err.message ? err.message : 'Không thể xóa hội thoại');
+      }
+    }
+  }
+
   function renderHome() {
     const { threads } = lastState;
     document.title = 'Hội thoại · AGY Subagent Monitor';
@@ -328,25 +360,37 @@
       (!onlyActive || item.active) && normalize(item.title + ' ' + item.thread).includes(query)
     );
     const list = el('threads');
-    const focused = document.activeElement?.dataset.thread;
+    const focused = document.activeElement?.dataset?.thread;
     const rows = document.createDocumentFragment();
     let restoreFocus;
     for (const item of results) {
-      const row = createNode(rows, 'a', '', 'thread-row');
-      row.href = '/' + encodeURIComponent(item.thread) + '/';
+      const row = createNode(rows, 'div', '', 'thread-row');
       row.dataset.thread = item.thread;
-      if (focused === item.thread) restoreFocus = row;
-      const info = createNode(row, 'div', '', 'thread-info');
+      const link = createNode(row, 'a', '', 'thread-link');
+      link.href = '/' + encodeURIComponent(item.thread) + '/';
+      link.dataset.thread = item.thread;
+      if (focused === item.thread) restoreFocus = link;
+      const info = createNode(link, 'div', '', 'thread-info');
       createNode(info, 'strong', item.title || 'Hội thoại AGY', 'thread-title');
       const meta = createNode(info, 'div', '', 'thread-meta');
       createNode(meta, 'span', item.count + ' tác vụ');
       createNode(meta, 'code', item.thread.slice(-8)).title = item.thread;
-      createNode(row, 'time', dateFormat.format(item.updated), 'updated');
+      createNode(link, 'time', dateFormat.format(item.updated), 'updated');
       const tone = item.active ? 'live' : item.state === 'Hoàn tất' ? 'done' : 'stopped';
-      const status = createNode(row, 'span', '', 'thread-status ' + tone);
+      const status = createNode(link, 'span', '', 'thread-status ' + tone);
       createNode(status, 'span', '', 'dot');
       createNode(status, 'span', item.state);
-      createNode(row, 'span', '›', 'thread-arrow').setAttribute('aria-hidden', 'true');
+      createNode(link, 'span', '›', 'thread-arrow').setAttribute('aria-hidden', 'true');
+      const delBtn = createNode(row, 'button', 'Xóa', 'btn btn-danger thread-delete');
+      delBtn.type = 'button';
+      delBtn.dataset.deleteThread = item.thread;
+      delBtn.setAttribute('aria-label', 'Xóa hội thoại ' + (item.title || item.thread));
+      if (item.active) {
+        delBtn.disabled = true;
+        delBtn.title = 'Không thể xóa khi đang có tác vụ chạy';
+      } else {
+        delBtn.onclick = () => deleteThread(item.thread, delBtn);
+      }
     }
     if (!results.length) {
       const empty = createNode(rows, 'div', '', 'empty-state');

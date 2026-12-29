@@ -338,9 +338,26 @@ function createThreadCatalog(localAppData = process.env.LOCALAPPDATA) {
     return createPanelStore(thread, localAppData);
   }
 
+  function remove(thread) {
+    const root = resolveThreadsRoot(localAppData);
+    const threadDir = resolveExistingThreadDir(root, thread);
+    if (!threadDir) {
+      return false;
+    }
+    fs.rmSync(threadDir, { recursive: true, force: true });
+    const prefix = threadDir + path.sep;
+    for (const cachedPath of fileCache.keys()) {
+      if (cachedPath === threadDir || cachedPath.startsWith(prefix)) {
+        fileCache.delete(cachedPath);
+      }
+    }
+    return true;
+  }
+
   return {
     list,
     open,
+    remove,
   };
 }
 
